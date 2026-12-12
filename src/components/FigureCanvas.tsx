@@ -642,42 +642,44 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
         {/* Right Floating Zoom & Dimensions Pill */}
         <div className="pointer-events-auto flex items-center gap-1 px-2 py-1 rounded-xl bg-white/92 dark:bg-zinc-900/92 backdrop-blur-md shadow-sm ring-1 ring-zinc-200/90 dark:ring-zinc-800 select-none">
           <span className="hidden lg:flex items-center gap-1 text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400 pr-1.5 border-r border-zinc-200 dark:border-zinc-800">
-            <Ruler className="w-3 h-3 text-zinc-400" />
-            {layout.totalWidthMm.toFixed(1)}×{layout.totalHeightMm.toFixed(1)}mm
+            <Ruler className="w-3 h-3 text-zinc-400 shrink-0" />
+            <span className="whitespace-nowrap">
+              {layout.totalWidthMm.toFixed(1)}×{layout.totalHeightMm.toFixed(1)}mm
+            </span>
             {preset && (
-              <span className="text-zinc-400 dark:text-zinc-500">
+              <span className="hidden 2xl:inline text-zinc-400 dark:text-zinc-500 whitespace-nowrap">
                 · {preset.id.split('_')[0].toUpperCase()}
               </span>
             )}
           </span>
 
           {/* Fit Page vs Fit Width */}
-          <div className="inline-flex items-center rounded-lg bg-zinc-100 dark:bg-zinc-800/90 p-0.5">
+          <div className="inline-flex items-center rounded-lg bg-zinc-100 dark:bg-zinc-800/90 p-0.5 shrink-0">
             <button
               type="button"
               onClick={() => setFitMode('page')}
               title={t(lang, 'fitPage')}
-              className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium cursor-pointer transition ${
+              className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium cursor-pointer transition whitespace-nowrap ${
                 fitMode === 'page'
                   ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 shadow-2xs'
                   : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
               }`}
             >
-              <Maximize2 className="w-3 h-3" />
-              <span className="hidden sm:inline">{t(lang, 'fitPage')}</span>
+              <Maximize2 className="w-3 h-3 shrink-0" />
+              <span className="hidden lg:inline">{t(lang, 'fitPage')}</span>
             </button>
             <button
               type="button"
               onClick={() => setFitMode('width')}
               title={t(lang, 'fitWidth')}
-              className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium cursor-pointer transition ${
+              className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium cursor-pointer transition whitespace-nowrap ${
                 fitMode === 'width'
                   ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 shadow-2xs'
                   : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
               }`}
             >
-              <MoveHorizontal className="w-3 h-3" />
-              <span className="hidden sm:inline">{t(lang, 'fitWidth')}</span>
+              <MoveHorizontal className="w-3 h-3 shrink-0" />
+              <span className="hidden lg:inline">{t(lang, 'fitWidth')}</span>
             </button>
           </div>
 
@@ -1208,10 +1210,20 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
                           setSelectedCell({ rowId: cell.rowId, colId: cell.colId });
                           triggerCellUpload(cell.rowId, cell.colId);
                         }}
-                        className="w-full h-full bg-zinc-50 hover:bg-zinc-100 border border-dashed border-zinc-300 flex flex-col items-center justify-center gap-1.5 text-zinc-500 hover:text-zinc-900 transition cursor-pointer p-2 text-center"
+                        className="w-full h-full bg-zinc-50/90 hover:bg-zinc-100 border border-dashed border-zinc-300 hover:border-zinc-400 flex flex-col items-center justify-center gap-1 text-zinc-500 hover:text-zinc-900 transition cursor-pointer p-2 text-center"
                       >
-                        <ImagePlus className="w-5 h-5" />
-                        <span className="text-[11px] font-medium">{t(lang, 'uploadHint')}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-4 h-4 rounded-full bg-zinc-200/90 text-zinc-700 text-[10px] font-bold flex items-center justify-center">
+                            {cell.colIndex + 1}
+                          </span>
+                          <ImagePlus className="w-4 h-4" />
+                        </div>
+                        <span className="text-[11px] font-semibold text-zinc-700 truncate max-w-full">
+                          {columns[cell.colIndex]?.label ?? t(lang, 'uploadHint')}
+                        </span>
+                        <span className="text-[10px] text-zinc-400 leading-tight">
+                          {t(lang, 'uploadPasteHint')}
+                        </span>
                       </button>
                     )}
                   </div>

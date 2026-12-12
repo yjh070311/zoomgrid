@@ -18,9 +18,9 @@
 
 ---
 
-![ZoomGrid 亮色工作台 — CVPR 超分对比](docs/preview.png)
+![ZoomGrid 亮色工作台 — 真实 Kodak-08 CV 超分对比](docs/preview.png)
 
-![ZoomGrid RGB-D 深度补全 — 1:1 误差热力图与 Turbo Colorbar](docs/preview_rgbd.png)
+![ZoomGrid 真实 NIH 荧光显微降噪 — 1:1 误差热力图与 Turbo Colorbar](docs/preview_rgbd.png)
 
 ## 为什么做 ZoomGrid？
 

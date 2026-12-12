@@ -4,6 +4,7 @@ import {
   Download,
   FileCode2,
   FileImage,
+  FilePlus2,
   FileText,
   FolderOpen,
   Grid2x2,
@@ -27,7 +28,8 @@ interface TopBarProps {
   onToggleDarkMode: () => void;
   onToggleLang: () => void;
   onOpenGuide: () => void;
-  onLoadDemo: (which: 'cv' | 'depth') => void;
+  onLoadDemo: (which: 'cv' | 'microscopy') => void;
+  onLoadBlankTemplate: () => void;
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -49,6 +51,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleLang,
   onOpenGuide,
   onLoadDemo,
+  onLoadBlankTemplate,
   canUndo,
   canRedo,
   onUndo,
@@ -65,9 +68,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   const jsonInputRef = useRef<HTMLInputElement>(null);
 
   const ghostBtn =
-    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition cursor-pointer whitespace-nowrap';
+    'flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition cursor-pointer whitespace-nowrap';
   const outlineBtn =
-    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 shadow-2xs transition cursor-pointer whitespace-nowrap disabled:opacity-50';
+    'flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 shadow-2xs transition cursor-pointer whitespace-nowrap disabled:opacity-50';
 
   return (
     <header className="h-12 shrink-0 border-b border-zinc-200 dark:border-zinc-800/90 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md px-3.5 flex items-center justify-between gap-2 select-none overflow-x-auto">
@@ -82,7 +85,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </span>
         </div>
 
-        <div className="hidden lg:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium whitespace-nowrap">
+        <div className="hidden 2xl:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium whitespace-nowrap">
           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
           <span>{t(lang, 'localBadge')}</span>
         </div>
@@ -97,12 +100,17 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <div className="w-px h-4 bg-zinc-200 dark:bg-zinc-800 mx-0.5" />
 
+        <button onClick={onLoadBlankTemplate} className={outlineBtn} title={t(lang, 'blankTemplate')}>
+          <FilePlus2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <span>{t(lang, 'blankTemplate')}</span>
+        </button>
+
         <button onClick={() => onLoadDemo('cv')} className={ghostBtn}>
           <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
           <span>{t(lang, 'demoCV')}</span>
         </button>
 
-        <button onClick={() => onLoadDemo('depth')} className={ghostBtn}>
+        <button onClick={() => onLoadDemo('microscopy')} className={ghostBtn}>
           <Sparkles className="w-3.5 h-3.5 text-sky-500 shrink-0" />
           <span>{t(lang, 'demoDepth')}</span>
         </button>

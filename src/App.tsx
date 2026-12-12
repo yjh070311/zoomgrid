@@ -10,7 +10,11 @@ import {
   type SampleRow,
 } from './types';
 import { t } from './i18n';
-import { createCvDemo, createDepthDemo } from './utils/demoGenerator';
+import {
+  createBlankTemplate,
+  loadCvDemo,
+  loadMicroscopyDemo,
+} from './utils/demoGenerator';
 import { computeMetricsAndErrorMap, readImageFile } from './utils/imageMetrics';
 import {
   exportHighDpiPng,
@@ -65,7 +69,7 @@ function getRowMainAspect(row: SampleRow, columns: MethodColumn[]): number {
 }
 
 export const App: React.FC = () => {
-  const initialDemo = useMemo(() => createCvDemo(), []);
+  const initialTemplate = useMemo(() => createBlankTemplate(), []);
   const [lang, setLang] = useState<Lang>('zh');
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
@@ -74,11 +78,11 @@ export const App: React.FC = () => {
       return false;
     }
   });
-  const [columns, setColumns] = useState<MethodColumn[]>(initialDemo.columns);
-  const [rows, setRows] = useState<SampleRow[]>(initialDemo.rows);
-  const [activeRowId, setActiveRowId] = useState<string>(initialDemo.rows[0].id);
+  const [columns, setColumns] = useState<MethodColumn[]>(initialTemplate.columns);
+  const [rows, setRows] = useState<SampleRow[]>(initialTemplate.rows);
+  const [activeRowId, setActiveRowId] = useState<string>(initialTemplate.rows[0].id);
   const [activeRoiId, setActiveRoiId] = useState<string | null>(
-    initialDemo.rows[0].rois[0]?.id ?? null
+    initialTemplate.rows[0].rois[0]?.id ?? null
   );
   const [settings, setSettings] = useState<FigureSettings>(DEFAULT_SETTINGS);
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
@@ -235,11 +239,11 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleUndo, handleRedo]);
 
-  // Restore draft from IndexedDB on initial mount
+  // Restore draft from IndexedDB on initial mount; otherwise load real Kodak CV benchmark
   useEffect(() => {
     let active = true;
     loadDraft()
-      .then((draft) => {
+      .then(async (draft) => {
         if (!active) return;
         if (draft) {
           setColumns(draft.columns);
@@ -256,6 +260,17 @@ export const App: React.FC = () => {
           }
           hasUserEditedRef.current = true;
           showToast(t('zh', 'draftRestored'));
+        } else {
+          try {
+            const demo = await loadCvDemo();
+            if (!active || hasUserEditedRef.current) return;
+            setColumns(demo.columns);
+            setRows(demo.rows);
+            setActiveRowId(demo.rows[0].id);
+            setActiveRoiId(demo.rows[0].rois[0]?.id ?? null);
+          } catch (err) {
+            console.warn('Failed to load initial Kodak demo, staying on blank template:', err);
+          }
         }
       })
       .finally(() => {
@@ -448,23 +463,56 @@ export const App: React.FC = () => {
   );
 
   const handleLoadDemo = useCallback(
-    (which: 'cv' | 'depth') => {
-      commitHistory();
-      const demo = which === 'cv' ? createCvDemo() : createDepthDemo();
-      setColumns(demo.columns);
-      setRows(demo.rows);
-      setActiveRowId(demo.rows[0].id);
-      setActiveRoiId(demo.rows[0].rois[0]?.id ?? null);
-      if (which === 'depth') {
-        setSettings((prev) => ({ ...prev, showErrorHeatmap: true, errorGain: 4.5 }));
-        showToast(lang === 'zh' ? '已载入 RGB-D 深度补全基准示例' : 'Loaded RGB-D Depth benchmark');
-      } else {
-        setSettings((prev) => ({ ...prev, showErrorHeatmap: false }));
-        showToast(lang === 'zh' ? '已载入 CV 超分对比基准示例' : 'Loaded CV Super-Res benchmark');
+    async (which: 'cv' | 'microscopy') => {
+      try {
+        const demo = which === 'cv' ? await loadCvDemo() : await loadMicroscopyDemo();
+        commitHistory();
+        setColumns(demo.columns);
+        setRows(demo.rows);
+        setActiveRowId(demo.rows[0].id);
+        setActiveRoiId(demo.rows[0].rois[0]?.id ?? null);
+        if (which === 'microscopy') {
+          setSettings((prev) => ({
+            ...prev,
+            showErrorHeatmap: true,
+            errorGain: 4.5,
+            psnrChannel: 'rgb',
+          }));
+          showToast(
+            lang === 'zh'
+              ? '已载入 NIH 真实荧光显微降噪示例（含误差热力图）'
+              : 'Loaded real NIH Fluorescence Microscopy benchmark'
+          );
+        } else {
+          setSettings((prev) => ({
+            ...prev,
+            showErrorHeatmap: false,
+            psnrChannel: 'y',
+          }));
+          showToast(
+            lang === 'zh'
+              ? '已载入 Kodak-08 真实 CV 超分对比示例'
+              : 'Loaded real Kodak-08 CV Super-Res benchmark'
+          );
+        }
+      } catch (err) {
+        console.error('Failed to load demo:', err);
+        showToast(lang === 'zh' ? '示例图加载失败，请重试' : 'Failed to load demo image');
       }
     },
     [commitHistory, lang, showToast]
   );
+
+  const handleLoadBlankTemplate = useCallback(() => {
+    commitHistory();
+    const blank = createBlankTemplate();
+    setColumns(blank.columns);
+    setRows(blank.rows);
+    setActiveRowId(blank.rows[0].id);
+    setActiveRoiId(blank.rows[0].rois[0]?.id ?? null);
+    setSettings((prev) => ({ ...prev, showErrorHeatmap: false }));
+    showToast(t(lang, 'blankTemplateLoaded'));
+  }, [commitHistory, lang, showToast]);
 
   const handleClearAllConfirmed = useCallback(() => {
     commitHistory();
@@ -869,6 +917,7 @@ export const App: React.FC = () => {
         onToggleLang={() => setLang((l) => (l === 'zh' ? 'en' : 'zh'))}
         onOpenGuide={() => setShowOnboarding(true)}
         onLoadDemo={handleLoadDemo}
+        onLoadBlankTemplate={handleLoadBlankTemplate}
         canUndo={past.length > 0}
         canRedo={future.length > 0}
         onUndo={handleUndo}
@@ -941,7 +990,16 @@ export const App: React.FC = () => {
         )}
       </div>
 
-      {showOnboarding && <OnboardingGuide lang={lang} onClose={handleCloseOnboarding} />}
+      {showOnboarding && (
+        <OnboardingGuide
+          lang={lang}
+          onClose={handleCloseOnboarding}
+          onStartBlank={() => {
+            handleCloseOnboarding();
+            handleLoadBlankTemplate();
+          }}
+        />
+      )}
 
       {showClearConfirm && (
         <ConfirmModal

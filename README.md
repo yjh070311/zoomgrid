@@ -19,9 +19,9 @@ English | [简体中文](./README.zh-CN.md)
 
 ---
 
-![ZoomGrid Studio — CVPR Super-Resolution Benchmark](docs/preview.png)
+![ZoomGrid Studio — Real Kodak-08 CV Super-Resolution Benchmark](docs/preview.png)
 
-![ZoomGrid Studio — RGB-D Depth Completion with 1:1 Residual Error Heatmap & Turbo Colorbar](docs/preview_rgbd.png)
+![ZoomGrid Studio — Real NIH Fluorescence Microscopy with 1:1 Residual Error Heatmap & Turbo Colorbar](docs/preview_rgbd.png)
 
 ## Why ZoomGrid?
 
