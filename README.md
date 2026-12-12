@@ -1,52 +1,80 @@
+<div align="center">
+
 # ZoomGrid
 
-> **100% Browser-Local Scientific Qualitative Comparison & Synchronized Zoom-in Inset Studio**
-> 面向 CV / 医学影像 / 遥感 / 3D / 材料论文的纯本地实验对比图与同步局部放大工作台。
+**100% Browser-Local Scientific Qualitative Comparison & Synchronized Zoom-in Inset Studio**
+*Built for CVPR, ICCV, IEEE TPAMI, and Nature / Science papers.*
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-indigo.svg)](LICENSE)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-yjh070311.github.io%2Fzoomgrid-18181b.svg)](https://yjh070311.github.io/zoomgrid/)
+English | [简体中文](./README.zh-CN.md)
 
-**Online Studio (100% Browser-Local, Zero Upload):** 👉 **https://yjh070311.github.io/zoomgrid/**
+[![Live Studio](https://img.shields.io/badge/Live%20Studio-Try%20Now%20(Zero%20Upload)-18181b?style=flat-square)](https://yjh070311.github.io/zoomgrid/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
+[![GitHub Stars](https://img.shields.io/github/stars/yjh070311/zoomgrid?style=flat-square)](https://github.com/yjh070311/zoomgrid/stargazers)
+[![TypeScript](https://img.shields.io/badge/React%2019-TypeScript-3178c6?style=flat-square)](package.json)
+[![Privacy](https://img.shields.io/badge/Privacy-100%25%20Browser--Local-059669?style=flat-square)](#privacy-guarantee)
 
-![ZoomGrid Studio Preview](docs/preview.png)
+### 👉 [Launch Online Studio (No Login · Zero Upload · Built-in Demos)](https://yjh070311.github.io/zoomgrid/)
+
+</div>
+
+---
+
+![ZoomGrid Studio — CVPR Super-Resolution Benchmark](docs/preview.png)
+
+![ZoomGrid Studio — RGB-D Depth Completion with 1:1 Residual Error Heatmap & Turbo Colorbar](docs/preview_rgbd.png)
 
 ## Why ZoomGrid?
 
-科研论文中做视觉/图像/深度图实验对比时，手动在 PPT 或 Illustrator 里对齐多组结果图、画同坐标放大框、调期刊栏宽极其耗时；而未发表论文原图又绝不敢上传陌生云端网站。
+Making **qualitative comparison figures with synchronized zoom-in boxes** for computer vision, medical imaging, remote sensing, or RGB-D papers usually traps researchers between two painful extremes:
 
-**ZoomGrid** 把整套流程塞进纯前端浏览器本地执行：
+| Dimension | PowerPoint / Illustrator | Python / Matplotlib Scripts | Desktop Tools (e.g. MulimgViewer) | **ZoomGrid** |
+| :--- | :--- | :--- | :--- | :--- |
+| **Setup Friction** | Heavy app, manual alignment | Write & debug coordinate boilerplate | Local runtime / packaging install | **Zero install — opens in any browser** |
+| **Unpublished Data Privacy** | Local | Local | Local | **100% client-side, zero cloud upload** |
+| **Synced Multi-ROI Zoom** | Tedious manual cropping | Blind coordinate tweaking | Supported | **Visual 4-corner aspect-locked drag + Live Pixel Dock** |
+| **Pixel Sharpness (SR / Depth)** | Easily blurred on resize | Manual interpolation flags | Supported | **1-click Nearest-Neighbor pixel-crisp toggle** |
+| **PSNR/SSIM & Residual Maps** | None | Separate Python script | None | **Auto RGB / Y-channel PSNR & SSIM + 1:1 Error Heatmap + Colorbar** |
+| **Publication Output** | Manual mm conversion | Tedious font/margin sizing | Mostly raster | **CVPR / IEEE / Nature mm presets + Hybrid Vector PDF + LaTeX** |
+| **Rebuttal Updates** | Rebuild from scratch | Re-run & tweak code | Reconfigure manually | **Portable `.zoomgrid.json` — add a new baseline in 10s** |
 
-- **100% 浏览器本地处理**：所有图像裁剪、PSNR/SSIM 计算、误差热力图生成与矢量 PDF/SVG 导出均在本地完成，原图零上传。
-- **全局排版 + 底部实时像素放大条同步预览**：上方一眼看清完整论文栏宽排版，下方同步放大展示当前 ROI 框在所有方法中的像素级细节，彻底告别“放大看不到全局、全局看不清像素”。
-- **多图实时同步放大（Synchronized ROI）**：在任意一张图上拖动或缩放红/绿框，同组所有对比方法实时同步截取完全相同的归一化坐标。
-- **像素级无损放大开关**：一键切换 `Nearest-Neighbor`（保留清晰像素格，超分/去噪/分割必备）与平滑插值。
-- **3 种顶会经典排版 + 期刊栏宽预设**：内置 `CVPR / ICCV`、`IEEE TPAMI`、`Nature / Science` 单双栏毫米预设与字体规范，支持下方双拼、右侧竖排、角标嵌入（带矢量连接虚线）。
-- **自动 PSNR / SSIM & 误差热力图**：点选任意列为 `GT`，浏览器本地自动计算指标并生成 `|Pred - GT|` 科学伪彩色热力图（Turbo / Viridis / Inferno）。
-- **真矢量混合 PDF + SVG + 600 DPI PNG + LaTeX 代码**：PDF 内底层实验图无损嵌入、放大框/连线/文字全矢量，直接放 Overleaf `\includegraphics`。
-- **Rebuttal 友好**：一键保存/载入 `.zoomgrid.json` 工程文件，审稿人要求补新对比方法时 10 秒原样重导。
+## Key Features
 
-## Quick Start
+- **Synchronized Multi-ROI Zoom + Live Pixel Magnifier Dock**: Drag or aspect-lock resize up to 2 colored ROI boxes on any method; every column in the row updates at the exact same normalized coordinates, while a bottom Detail Magnifier shows crisp zoomed patches side-by-side without losing global layout context.
+- **Zero-Distortion & Nearest-Neighbor Mode**: Aspect-ratio locking ensures magnified insets are never stretched; toggle **Nearest-Neighbor** to inspect sharp raw pixel grids for super-resolution, denoising, segmentation, and depth estimation.
+- **3 Publication Layouts & Venue Width Presets**: Built-in millimeter column widths and typography for **CVPR / ICCV** (`175 mm` / `83 mm`), **IEEE TPAMI** (`181.6 mm` / `88.9 mm`), and **Nature / Science** (`180 mm` / `89 mm`), with **Bottom Split**, **Right Stack**, and **Corner Inset** (with dashed vector connectors).
+- **Local Quantitative Metrics & 1:1 Error Heatmaps**: Mark any column as `GT` to compute full-resolution **PSNR / SSIM** (RGB or ITU-R BT.601 Y-channel) locally, click any badge to manually override with paper Table 1 values (e.g. `LPIPS`, `RMSE`, `↑/↓`), and append 1:1 `|Pred - GT|` residual heatmaps (`Turbo` / `Viridis` / `Inferno`) with a scaled vector Colorbar.
+- **True Hybrid Vector PDF + SVG + 600 DPI PNG + Overleaf LaTeX**: Powered by `pdf-lib` client-side — experimental images remain lossless while ROI boxes, connectors, colorbar ticks, and typography render as crisp vectors ready for `\includegraphics`.
+- **Researcher-Grade Ergonomics**: 40-step Undo/Redo (`Ctrl+Z` / `Ctrl+Y`), IndexedDB draft auto-save, same-row drag-to-swap images, `Ctrl+V` clipboard image paste, Fit Page / Fit Width modes, Light & Dark Studio themes, and portable `.zoomgrid.json` files for painless Rebuttal updates.
+
+## Privacy Guarantee
+
+**Your unpublished manuscript figures never leave your machine.**
+All image decoding, pixel cropping, PSNR/SSIM computation, colormap rendering, and PDF/SVG assembly execute 100% locally in your browser using HTML5 Canvas and `pdf-lib`. You can verify zero outgoing image requests in DevTools Network tab (and even disconnect from the internet once loaded).
+
+## Local Development & Self-Hosting
 
 ```bash
+git clone https://github.com/yjh070311/zoomgrid.git
+cd zoomgrid
 npm install
 npm run dev
 ```
 
-打开浏览器访问 `http://localhost:5173`，内置 30 秒新手引导与 2 套基准示例（CV 超分对比 & RGB-D 深度补全）。
+Zero backend required — deploy the static `dist/` build to **GitHub Pages**, **Cloudflare Pages**, or **Vercel** for free.
 
-## Zero-Cost Deploy
+## Citation
 
-纯静态站点，零后端依赖，可直接一键部署到 **Cloudflare Pages**、**Vercel** 或 **GitHub Pages**：
+If ZoomGrid saves you time preparing paper figures, feel free to star the repo or cite it in acknowledgments:
 
-- Build command: `npm run build`
-- Output directory: `dist`
-
-## Tech Stack
-
-- React 19 + TypeScript + Vite + Tailwind CSS v4
-- HTML5 Canvas (Nearest-Neighbor pixel zoom + local PSNR/SSIM & scientific colormaps)
-- `pdf-lib` (Hybrid Vector PDF export: lossless PNG imagery + true vector boxes/connectors/fonts)
+```bibtex
+@software{zoomgrid2026,
+  author = {yjh070311},
+  title  = {ZoomGrid: Browser-Local Scientific Qualitative Comparison and Synchronized Zoom-in Inset Studio},
+  year   = {2026},
+  url    = {https://github.com/yjh070311/zoomgrid}
+}
+```
 
 ## License
 
-MIT
+[MIT](LICENSE)
