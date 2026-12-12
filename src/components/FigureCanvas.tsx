@@ -26,6 +26,7 @@ import {
 } from '../types';
 import { t } from '../i18n';
 import { MM_TO_PT, computeFigureLayout } from '../utils/layoutEngine';
+import { SegmentedControl } from './ui/Primitives';
 
 interface RoiPatchCanvasProps {
   src: string;
@@ -183,11 +184,11 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
     return () => ro.disconnect();
   }, []);
 
-  // Smart Fit: fills up to ~92% of BOTH width and height so the figure is huge & fully visible!
+  // Smart Fit: fills up to ~92% of available drafting canvas width & height
   const basePxPerMm = 5.2;
   const fitZoom = useMemo(() => {
-    const availW = Math.max(360, viewportSize.w - 44);
-    const availH = Math.max(220, viewportSize.h - 44);
+    const availW = Math.max(360, viewportSize.w - 48);
+    const availH = Math.max(220, viewportSize.h - 104);
     const fitW = availW / (layout.totalWidthMm * basePxPerMm);
     const fitH = availH / (layout.totalHeightMm * basePxPerMm);
     const best = Math.min(fitW, fitH);
@@ -260,8 +261,11 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
     fileInputRef.current?.click();
   };
 
+  const pillBtn =
+    'flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer whitespace-nowrap disabled:opacity-35';
+
   return (
-    <main className="flex-1 flex flex-col min-w-0 overflow-hidden paper-grid-bg relative">
+    <main className="flex-1 flex flex-col min-w-0 overflow-hidden studio-canvas-bg relative">
       {/* Hidden file pickers */}
       <input
         ref={fileInputRef}
@@ -290,177 +294,154 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
         }}
       />
 
-      {/* Unified Quick Action Toolbar (replaces the heavy left sidebar!) */}
-      <div className="h-10 shrink-0 px-3 border-b border-slate-800 bg-slate-950/80 flex items-center justify-between gap-2 text-xs select-none overflow-x-auto">
-        {/* Left: Core creation actions */}
-        <div className="flex items-center gap-1.5 shrink-0">
+      {/* Excalidraw / tldraw Style Floating Frosted Glass Pill Toolbar */}
+      <div className="absolute top-3 left-3 right-3 z-30 pointer-events-none flex items-center justify-between gap-2">
+        {/* Left Floating Action Dock */}
+        <div className="pointer-events-auto flex items-center gap-1 px-1.5 py-1 rounded-xl bg-white/92 dark:bg-zinc-900/92 backdrop-blur-md shadow-sm ring-1 ring-zinc-200/90 dark:ring-zinc-800 select-none">
           <button
             onClick={() => batchInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/35 font-medium transition cursor-pointer whitespace-nowrap"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-950 transition cursor-pointer whitespace-nowrap"
           >
-            <Images className="w-3.5 h-3.5 text-cyan-400" />
+            <Images className="w-3.5 h-3.5 shrink-0" />
             <span>{t(lang, 'batchUploadRow')}</span>
           </button>
 
-          <button
-            onClick={onAddColumn}
-            className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer whitespace-nowrap"
-          >
+          <div className="w-px h-4 bg-zinc-200 dark:bg-zinc-800 mx-0.5" />
+
+          <button onClick={onAddColumn} className={pillBtn}>
             <span>{t(lang, 'addCol')}</span>
           </button>
-
-          <button
-            onClick={onAddRow}
-            className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer whitespace-nowrap"
-          >
+          <button onClick={onAddRow} className={pillBtn}>
             <span>{t(lang, 'addRow')}</span>
           </button>
-
           <button
             onClick={() => activeRow && onAddRoi(activeRow.id)}
             disabled={!activeRow || activeRow.rois.length >= 2}
             title={activeRow && activeRow.rois.length >= 2 ? t(lang, 'maxRoiHint') : t(lang, 'addRoi')}
-            className="flex items-center gap-1 px-2 py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-500/35 disabled:opacity-35 transition cursor-pointer whitespace-nowrap"
+            className={pillBtn}
           >
-            <Crosshair className="w-3.5 h-3.5 text-rose-400" />
+            <Crosshair className="w-3.5 h-3.5 text-red-500 shrink-0" />
             <span>{t(lang, 'addRoi')}</span>
           </button>
 
-          <div className="w-px h-4 bg-slate-800 mx-1" />
+          <div className="hidden xl:block w-px h-4 bg-zinc-200 dark:bg-zinc-800 mx-1" />
 
-          {/* Quick Layout Switcher Pills */}
-          <div className="hidden md:flex items-center rounded-md bg-slate-900 border border-slate-800 p-0.5">
-            {(
-              [
-                { id: 'bottom_split', label: t(lang, 'layoutBottom') },
-                { id: 'right_stack', label: t(lang, 'layoutRight') },
-                { id: 'corner_inset', label: t(lang, 'layoutCorner') },
-              ] as Array<{ id: InsetLayout; label: string }>
-            ).map((m) => (
-              <button
-                key={m.id}
-                onClick={() => onUpdateSettings({ insetLayout: m.id })}
-                className={`px-2 py-0.5 rounded text-[11px] font-medium transition cursor-pointer whitespace-nowrap ${
-                  settings.insetLayout === m.id
-                    ? 'bg-indigo-600 text-white shadow'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
+          <div className="hidden xl:block">
+            <SegmentedControl<InsetLayout>
+              value={settings.insetLayout}
+              onChange={(v) => onUpdateSettings({ insetLayout: v })}
+              size="xs"
+              options={[
+                { value: 'bottom_split', label: t(lang, 'layoutBottom') },
+                { value: 'right_stack', label: t(lang, 'layoutRight') },
+                { value: 'corner_inset', label: t(lang, 'layoutCorner') },
+              ]}
+            />
           </div>
         </div>
 
-        {/* Right: Physical dimensions + Fit/Zoom + Toggle Right Panel */}
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="hidden lg:flex items-center gap-1.5 text-[11px] font-mono text-slate-300 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
-            <Ruler className="w-3 h-3 text-indigo-400" />
-            {layout.totalWidthMm.toFixed(1)} × {layout.totalHeightMm.toFixed(1)} mm
-            {preset && <span className="text-slate-500">· {preset.id.split('_')[0].toUpperCase()}</span>}
+        {/* Right Floating Zoom & Dimensions Pill */}
+        <div className="pointer-events-auto flex items-center gap-1.5 px-2 py-1 rounded-xl bg-white/92 dark:bg-zinc-900/92 backdrop-blur-md shadow-sm ring-1 ring-zinc-200/90 dark:ring-zinc-800 select-none">
+          <span className="hidden md:flex items-center gap-1 text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400 pr-1.5 border-r border-zinc-200 dark:border-zinc-800">
+            <Ruler className="w-3 h-3 text-zinc-400" />
+            {layout.totalWidthMm.toFixed(1)}×{layout.totalHeightMm.toFixed(1)}mm
+            {preset && (
+              <span className="text-zinc-400 dark:text-zinc-500">
+                · {preset.id.split('_')[0].toUpperCase()}
+              </span>
+            )}
           </span>
 
-          <div className="flex items-center gap-1 bg-slate-900 rounded-md border border-slate-800 px-1 py-0.5">
-            <button
-              onClick={() => setZoom(null)}
-              title={t(lang, 'fitView')}
-              className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium cursor-pointer transition ${
-                zoom === null
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Maximize2 className="w-3 h-3" />
-              <span>{t(lang, 'fitView')}</span>
-            </button>
-            <button
-              onClick={() =>
-                setZoom((z) => Math.max(0.4, +((z ?? fitZoom) - 0.15).toFixed(2)))
-              }
-              className="p-0.5 rounded hover:bg-slate-800 text-slate-300 cursor-pointer"
-            >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </button>
-            <span className="font-mono text-[11px] text-slate-200 w-9 text-center">
-              {Math.round(effectiveZoom * 100)}%
-            </span>
-            <button
-              onClick={() =>
-                setZoom((z) => Math.min(2.4, +((z ?? fitZoom) + 0.15).toFixed(2)))
-              }
-              className="p-0.5 rounded hover:bg-slate-800 text-slate-300 cursor-pointer"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-          </div>
+          <button
+            onClick={() => setZoom(null)}
+            title={t(lang, 'fitView')}
+            className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer transition ${
+              zoom === null
+                ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'
+                : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+            }`}
+          >
+            <Maximize2 className="w-3 h-3" />
+            <span className="hidden sm:inline">{t(lang, 'fitView')}</span>
+          </button>
+
+          <button
+            onClick={() => setZoom((z) => Math.max(0.4, +((z ?? fitZoom) - 0.15).toFixed(2)))}
+            className="p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 cursor-pointer"
+          >
+            <ZoomOut className="w-3.5 h-3.5" />
+          </button>
+          <span className="font-mono tabular-nums text-[11px] text-zinc-700 dark:text-zinc-200 w-9 text-center">
+            {Math.round(effectiveZoom * 100)}%
+          </span>
+          <button
+            onClick={() => setZoom((z) => Math.min(2.4, +((z ?? fitZoom) + 0.15).toFixed(2)))}
+            className="p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 cursor-pointer"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
+
+          <div className="w-px h-4 bg-zinc-200 dark:bg-zinc-800 mx-0.5" />
 
           <button
             onClick={onToggleInspector}
             title={inspectorOpen ? t(lang, 'hidePanel') : t(lang, 'showPanel')}
-            className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition cursor-pointer whitespace-nowrap"
+            className="p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 cursor-pointer"
           >
             {inspectorOpen ? (
-              <PanelRightClose className="w-3.5 h-3.5" />
+              <PanelRightClose className="w-4 h-4" />
             ) : (
-              <PanelRightOpen className="w-3.5 h-3.5 text-indigo-400" />
+              <PanelRightOpen className="w-4 h-4" />
             )}
-            <span className="hidden xl:inline">
-              {inspectorOpen ? t(lang, 'hidePanel') : t(lang, 'showPanel')}
-            </span>
           </button>
         </div>
       </div>
-
-      {/* Multi-Row Switcher Strip (only shown if > 1 row so 1-row stays super clean) */}
-      {rows.length > 1 && (
-        <div className="shrink-0 px-3 py-1.5 border-b border-slate-800/80 bg-slate-900/50 flex items-center gap-1.5 overflow-x-auto">
-          {rows.map((r, i) => (
-            <div
-              key={r.id}
-              onClick={() => onSelectRow(r.id)}
-              className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] cursor-pointer transition border ${
-                r.id === activeRow?.id
-                  ? 'bg-indigo-600/25 border-indigo-500 text-indigo-200 font-medium'
-                  : 'bg-slate-800/60 border-slate-700/60 text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <span>{r.label || `Sample ${i + 1}`}</span>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDeleteRow(r.id);
-                }}
-                className="hover:text-rose-400 cursor-pointer"
-              >
-                <Trash2 className="w-2.5 h-2.5" />
-              </button>
-            </div>
-          ))}
-          <button
-            onClick={onAddRow}
-            className="p-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
-          >
-            <Plus className="w-3 h-3" />
-          </button>
-        </div>
-      )}
 
       {/* Main Global Paper Artboard Viewport */}
       <div
         ref={viewportRef}
         onWheel={handleWheelZoom}
-        className="flex-1 overflow-auto p-5 flex items-center"
+        className="flex-1 overflow-auto pt-16 pb-5 px-6 flex items-center"
       >
-        <div className="mx-auto flex flex-col items-center gap-2 shrink-0">
-          {/* Inline Column Quick-Edit Header right above paper (Rename + Toggle GT without needing a sidebar!) */}
-          <div
-            className="relative h-6 select-none"
-            style={{ width: sheetW }}
-          >
+        <div className="mx-auto flex flex-col items-center gap-2.5 shrink-0">
+          {/* Multi-Row Switcher (only if > 1 row) */}
+          {rows.length > 1 && (
+            <div className="flex items-center gap-1.5 mb-1">
+              {rows.map((r, i) => (
+                <div
+                  key={r.id}
+                  onClick={() => onSelectRow(r.id)}
+                  className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] cursor-pointer transition border ${
+                    r.id === activeRow?.id
+                      ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 border-transparent font-medium shadow-xs'
+                      : 'bg-white/80 dark:bg-zinc-900/80 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950'
+                  }`}
+                >
+                  <span>{r.label || `Sample ${i + 1}`}</span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteRow(r.id);
+                    }}
+                    className="hover:text-rose-500 cursor-pointer"
+                  >
+                    <Trash2 className="w-2.5 h-2.5" />
+                  </button>
+                </div>
+              ))}
+              <button
+                onClick={onAddRow}
+                className="p-1 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:text-zinc-950 dark:hover:text-white cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+
+          {/* Inline Column Quick-Edit Chips right above the paper */}
+          <div className="relative h-6 select-none" style={{ width: sheetW }}>
             {columns.map((col) => {
-              const firstCell = layout.cells.find(
-                (c) => c.colId === col.id && c.rowIndex === 0
-              );
+              const firstCell = layout.cells.find((c) => c.colId === col.id && c.rowIndex === 0);
               if (!firstCell) return null;
               return (
                 <div
@@ -475,15 +456,15 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
                     type="text"
                     value={col.label}
                     onChange={(e) => onRenameColumn(col.id, e.target.value)}
-                    className="min-w-0 max-w-[120px] bg-slate-900/70 hover:bg-slate-800 focus:bg-slate-800 border border-slate-700/70 focus:border-indigo-500 rounded px-1.5 py-0.5 text-[11px] text-center text-slate-200 focus:outline-none truncate"
+                    className="min-w-0 max-w-[125px] bg-white/85 dark:bg-zinc-900/85 hover:bg-white dark:hover:bg-zinc-800 focus:bg-white dark:focus:bg-zinc-800 border border-zinc-200/90 dark:border-zinc-800 focus:border-zinc-400 rounded-md px-2 py-0.5 text-[11px] font-medium text-center text-zinc-800 dark:text-zinc-200 focus:outline-none truncate shadow-2xs"
                   />
                   <button
                     onClick={() => onToggleGtColumn(col.id)}
                     title={t(lang, 'setAsGt')}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition cursor-pointer shrink-0 ${
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer shrink-0 border ${
                       col.isGroundTruth
-                        ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/50'
-                        : 'bg-slate-900/70 text-slate-500 hover:text-slate-200 border border-slate-800'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                        : 'bg-white/85 dark:bg-zinc-900/85 text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 border-zinc-200/90 dark:border-zinc-800'
                     }`}
                   >
                     {t(lang, 'gtTag')}
@@ -493,9 +474,9 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
             })}
           </div>
 
-          {/* Crisp White Publication Paper Sheet */}
+          {/* Crisp Museum-Print Publication Paper Sheet */}
           <div
-            className="relative shadow-2xl shadow-black/70 ring-1 ring-white/15 shrink-0"
+            className="relative rounded-[2px] shadow-[0_12px_36px_rgba(0,0,0,0.09)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.65)] ring-1 ring-zinc-900/8 dark:ring-white/15 shrink-0"
             style={{
               width: sheetW,
               height: sheetH,
@@ -529,7 +510,7 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
                       }
                     }}
                     className={`absolute group overflow-hidden ${
-                      isOver ? 'ring-2 ring-indigo-500 ring-offset-1' : ''
+                      isOver ? 'ring-2 ring-zinc-900 ring-offset-1' : ''
                     }`}
                     style={{ left: mainLeft, top: mainTop, width: mainW, height: mainH }}
                   >
@@ -549,7 +530,7 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
                             triggerCellUpload(cell.rowId, cell.colId);
                           }}
                           title={t(lang, 'replaceHint')}
-                          className="absolute top-1.5 right-1.5 z-20 opacity-0 group-hover:opacity-100 transition px-1.5 py-0.5 rounded bg-slate-900/90 hover:bg-indigo-600 text-white text-[10px] font-medium flex items-center gap-1 cursor-pointer shadow"
+                          className="absolute top-1.5 right-1.5 z-20 opacity-0 group-hover:opacity-100 transition px-1.5 py-1 rounded-md bg-zinc-950/85 hover:bg-zinc-900 text-white text-[10px] font-medium flex items-center gap-1 cursor-pointer shadow"
                         >
                           <ImagePlus className="w-3 h-3" />
                         </button>
@@ -561,7 +542,7 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
                             style={{
                               left: Math.max(2, 0.7 * pxPerMm),
                               top: Math.max(2, 0.7 * pxPerMm),
-                              backgroundColor: 'rgba(15, 23, 42, 0.8)',
+                              backgroundColor: 'rgba(9, 9, 11, 0.78)',
                               fontFamily: fontCss,
                               fontSize: Math.max(9.5, fontSizePx * 0.72),
                               padding: `${Math.max(2, pxPerMm * 0.35)}px ${Math.max(4, pxPerMm * 0.6)}px`,
@@ -592,10 +573,9 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
                                 width: rw,
                                 height: rh,
                                 border: `${Math.max(1.5, strokePx)}px solid ${ins.roi.color}`,
-                                boxShadow: isFocused ? `0 0 0 1px rgba(255,255,255,0.6)` : undefined,
+                                boxShadow: isFocused ? '0 0 0 1px rgba(255,255,255,0.65)' : undefined,
                               }}
                             >
-                              {/* Always-easy-to-grab resize handle */}
                               <div
                                 onPointerDown={(e) =>
                                   startRoiDrag(e, 'resize', cell.rowId, ins.roi, mainW, mainH)
@@ -610,10 +590,10 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
                     ) : (
                       <button
                         onClick={() => triggerCellUpload(cell.rowId, cell.colId)}
-                        className="w-full h-full bg-slate-100 hover:bg-indigo-50 border border-dashed border-slate-300 flex flex-col items-center justify-center gap-1.5 text-slate-500 hover:text-indigo-600 transition cursor-pointer p-2 text-center"
+                        className="w-full h-full bg-zinc-50 hover:bg-zinc-100 border border-dashed border-zinc-300 flex flex-col items-center justify-center gap-1.5 text-zinc-500 hover:text-zinc-900 transition cursor-pointer p-2 text-center"
                       >
-                        <ImagePlus className="w-6 h-6" />
-                        <span className="text-xs font-medium">{t(lang, 'uploadHint')}</span>
+                        <ImagePlus className="w-5 h-5" />
+                        <span className="text-[11px] font-medium">{t(lang, 'uploadHint')}</span>
                       </button>
                     )}
                   </div>
@@ -680,8 +660,8 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
                         top: cell.errorMapRectMm.y * pxPerMm,
                         width: cell.errorMapRectMm.w * pxPerMm,
                         height: cell.errorMapRectMm.h * pxPerMm,
-                        border: '1px solid #94a3b8',
-                        backgroundColor: '#f1f5f9',
+                        border: '1px solid #a1a1aa',
+                        backgroundColor: '#f4f4f5',
                       }}
                     >
                       {cell.image?.errorMapDataUrl ? (
@@ -692,7 +672,7 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
                         />
                       ) : (
                         <span
-                          className="text-slate-600 text-center px-1"
+                          className="text-zinc-600 text-center px-1"
                           style={{ fontFamily: fontCss, fontSize: Math.max(9.5, fontSizePx * 0.78) }}
                         >
                           {cell.isGroundTruth
@@ -729,7 +709,7 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
               <div
                 key={rLabel.rowId}
                 className={`absolute pointer-events-none whitespace-nowrap ${
-                  rLabel.rowId === activeRowId ? 'text-indigo-700 font-semibold' : 'text-[#14141a]'
+                  rLabel.rowId === activeRowId ? 'text-zinc-950 font-semibold' : 'text-[#14141a]'
                 }`}
                 style={{
                   left: rLabel.centerXMm * pxPerMm,
@@ -746,30 +726,29 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
         </div>
       </div>
 
-      {/* Bottom Live Synchronized Detail Magnifier Dock — solves "see global + see crystal-clear pixel details simultaneously"! */}
-      <div className="shrink-0 border-t border-slate-800 bg-slate-900/95 select-none">
-        <div className="h-9 px-3.5 flex items-center justify-between gap-3 border-b border-slate-800/80">
+      {/* Bottom Live Synchronized Detail Magnifier Dock (Crisp Card Aesthetic) */}
+      <div className="shrink-0 border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md select-none">
+        <div className="h-9 px-4 flex items-center justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800/80">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Eye className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-            <span className="text-xs font-semibold text-slate-100 whitespace-nowrap">
+            <Eye className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 shrink-0" />
+            <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
               {t(lang, 'detailDockTitle')}
             </span>
 
-            {/* ROI Switcher Pills */}
             {activeRow && activeRow.rois.length > 0 && (
               <div className="flex items-center gap-1">
                 {activeRow.rois.map((r, idx) => (
                   <button
                     key={r.id}
                     onClick={() => onSelectRoi(r.id)}
-                    className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border transition cursor-pointer ${
+                    className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border transition cursor-pointer ${
                       focusedRoi?.id === r.id
-                        ? 'bg-slate-800 text-white border-white/30 shadow'
-                        : 'bg-slate-950/60 text-slate-400 border-slate-800 hover:text-slate-200'
+                        ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 border-transparent shadow-2xs'
+                        : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:text-zinc-950 dark:hover:text-white'
                     }`}
                   >
                     <span
-                      className="w-2.5 h-2.5 rounded-full"
+                      className="w-2 h-2 rounded-full ring-1 ring-white/40"
                       style={{ backgroundColor: r.color }}
                     />
                     <span>ROI #{idx + 1}</span>
@@ -778,14 +757,14 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
               </div>
             )}
 
-            <span className="hidden xl:inline text-[11px] text-slate-500 truncate">
+            <span className="hidden xl:inline text-[11px] text-zinc-400 dark:text-zinc-500 truncate">
               {t(lang, 'detailDockSubtitle')}
             </span>
           </div>
 
           <button
             onClick={() => setDetailDockOpen((o) => !o)}
-            className="flex items-center gap-1 px-2 py-0.5 rounded text-[11px] text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer whitespace-nowrap"
+            className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer whitespace-nowrap"
           >
             <span>{detailDockOpen ? t(lang, 'collapseDock') : t(lang, 'expandDock')}</span>
             {detailDockOpen ? (
@@ -797,7 +776,7 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
         </div>
 
         {detailDockOpen && (
-          <div className="p-3 bg-slate-950/70">
+          <div className="p-3 bg-zinc-50/70 dark:bg-zinc-950/70">
             {activeRow && focusedRoi ? (
               <div
                 className="grid gap-3 max-w-6xl mx-auto"
@@ -815,18 +794,18 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
                   return (
                     <div
                       key={col.id}
-                      className="rounded-lg bg-slate-900 border border-slate-800 overflow-hidden flex flex-col"
+                      className="rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 shadow-2xs overflow-hidden flex flex-col"
                     >
-                      <div className="px-2.5 py-1 flex items-center justify-between gap-1 border-b border-slate-800/80 bg-slate-900">
-                        <span className="text-[11px] font-semibold text-slate-200 truncate">
+                      <div className="px-2.5 py-1.5 flex items-center justify-between gap-1 border-b border-zinc-100 dark:border-zinc-800">
+                        <span className="text-[11px] font-semibold text-zinc-800 dark:text-zinc-100 truncate">
                           ({String.fromCharCode(97 + ci)}) {col.label}
                         </span>
                         {metricStr && (
                           <span
-                            className={`text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
+                            className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded-md shrink-0 font-medium ${
                               col.isGroundTruth
-                                ? 'bg-emerald-500/20 text-emerald-300'
-                                : 'bg-indigo-500/15 text-indigo-300'
+                                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/25'
+                                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
                             }`}
                           >
                             {metricStr}
@@ -834,7 +813,7 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
                         )}
                       </div>
                       <div
-                        className="h-32 sm:h-36 w-full bg-black relative overflow-hidden"
+                        className="h-32 sm:h-36 w-full bg-zinc-950 relative overflow-hidden"
                         style={{ boxShadow: `inset 0 0 0 2px ${focusedRoi.color}` }}
                       >
                         {img ? (
@@ -844,7 +823,7 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
                             pixelated={settings.pixelated}
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-[11px] text-slate-500">
+                          <div className="w-full h-full flex items-center justify-center text-[11px] text-zinc-400">
                             {t(lang, 'uploadHint')}
                           </div>
                         )}
@@ -854,7 +833,7 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
                 })}
               </div>
             ) : (
-              <div className="h-24 flex items-center justify-center text-xs text-slate-400">
+              <div className="h-24 flex items-center justify-center text-xs text-zinc-400">
                 {t(lang, 'detailDockEmpty')}
               </div>
             )}

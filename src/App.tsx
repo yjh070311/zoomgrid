@@ -24,8 +24,10 @@ import { FigureCanvas } from './components/FigureCanvas';
 import { RightInspector } from './components/RightInspector';
 import { LatexModal } from './components/LatexModal';
 import { OnboardingGuide } from './components/OnboardingGuide';
+import { Toast } from './components/ui/Primitives';
 
 const ONBOARDING_STORAGE_KEY = 'zoomgrid_seen_onboarding_v1';
+const THEME_STORAGE_KEY = 'zoomgrid_theme_v1';
 
 function uid(prefix: string): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 8)}`;
@@ -34,6 +36,13 @@ function uid(prefix: string): string {
 export const App: React.FC = () => {
   const initialDemo = useMemo(() => createCvDemo(), []);
   const [lang, setLang] = useState<Lang>('zh');
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(THEME_STORAGE_KEY) === 'dark';
+    } catch {
+      return false;
+    }
+  });
   const [columns, setColumns] = useState<MethodColumn[]>(initialDemo.columns);
   const [rows, setRows] = useState<SampleRow[]>(initialDemo.rows);
   const [activeRowId, setActiveRowId] = useState<string>(initialDemo.rows[0].id);
@@ -44,6 +53,7 @@ export const App: React.FC = () => {
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
   const [exportingFormat, setExportingFormat] = useState<string | null>(null);
   const [showLatexModal, setShowLatexModal] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
     try {
       return localStorage.getItem(ONBOARDING_STORAGE_KEY) !== '1';
@@ -52,12 +62,26 @@ export const App: React.FC = () => {
     }
   });
 
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg((cur) => (cur === msg ? null : cur)), 2400);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, darkMode ? 'dark' : 'light');
+    } catch {
+      // ignore
+    }
+  }, [darkMode]);
+
   const handleCloseOnboarding = useCallback(() => {
     setShowOnboarding(false);
     try {
       localStorage.setItem(ONBOARDING_STORAGE_KEY, '1');
     } catch {
-      // ignore storage quota errors
+      // ignore
     }
   }, []);
 
@@ -71,7 +95,6 @@ export const App: React.FC = () => {
     [rows, activeRowId]
   );
 
-  // Recompute local PSNR/SSIM & residual error heatmaps whenever images, GT column, colormap, or gain changes
   const imageFingerprint = useMemo(
     () =>
       rows
@@ -154,18 +177,23 @@ export const App: React.FC = () => {
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
 
-  const handleLoadDemo = useCallback((which: 'cv' | 'depth') => {
-    const demo = which === 'cv' ? createCvDemo() : createDepthDemo();
-    setColumns(demo.columns);
-    setRows(demo.rows);
-    setActiveRowId(demo.rows[0].id);
-    setActiveRoiId(demo.rows[0].rois[0]?.id ?? null);
-    if (which === 'depth') {
-      setSettings((prev) => ({ ...prev, showErrorHeatmap: true, errorGain: 4.5 }));
-    } else {
-      setSettings((prev) => ({ ...prev, showErrorHeatmap: false }));
-    }
-  }, []);
+  const handleLoadDemo = useCallback(
+    (which: 'cv' | 'depth') => {
+      const demo = which === 'cv' ? createCvDemo() : createDepthDemo();
+      setColumns(demo.columns);
+      setRows(demo.rows);
+      setActiveRowId(demo.rows[0].id);
+      setActiveRoiId(demo.rows[0].rois[0]?.id ?? null);
+      if (which === 'depth') {
+        setSettings((prev) => ({ ...prev, showErrorHeatmap: true, errorGain: 4.5 }));
+        showToast(lang === 'zh' ? '已载入 RGB-D 深度补全基准示例' : 'Loaded RGB-D Depth benchmark');
+      } else {
+        setSettings((prev) => ({ ...prev, showErrorHeatmap: false }));
+        showToast(lang === 'zh' ? '已载入 CV 超分对比基准示例' : 'Loaded CV Super-Res benchmark');
+      }
+    },
+    [lang, showToast]
+  );
 
   const handleClearAll = useCallback(() => {
     const colIds = [uid('col'), uid('col'), uid('col')];
@@ -186,9 +214,9 @@ export const App: React.FC = () => {
     ]);
     setActiveRowId(rowId);
     setActiveRoiId(roiId);
-  }, []);
+    showToast(lang === 'zh' ? '画布已清空，拖入你的实验图即可开始' : 'Canvas cleared');
+  }, [lang, showToast]);
 
-  // Column operations
   const handleAddColumn = useCallback(() => {
     const newId = uid('col');
     setColumns((prev) => [...prev, { id: newId, label: `Method ${prev.length + 1}` }]);
@@ -230,7 +258,6 @@ export const App: React.FC = () => {
     );
   }, []);
 
-  // Row operations
   const handleAddRow = useCallback(() => {
     const rowId = uid('row');
     const roiId = uid('roi');
@@ -266,7 +293,6 @@ export const App: React.FC = () => {
     [activeRowId]
   );
 
-  // Image upload handlers
   const handleUploadCellImage = useCallback(async (rowId: string, colId: string, file: File) => {
     const cellImg = await readImageFile(file);
     setRows((prev) =>
@@ -290,11 +316,15 @@ export const App: React.FC = () => {
           return { ...r, cells: nextCells };
         })
       );
+      showToast(
+        lang === 'zh'
+          ? `已导入 ${Math.min(loaded.length, columns.length)} 张对比图`
+          : `Imported ${Math.min(loaded.length, columns.length)} images`
+      );
     },
-    [columns]
+    [columns, lang, showToast]
   );
 
-  // ROI operations
   const handleAddRoi = useCallback((rowId: string) => {
     const newRoiId = uid('roi');
     setRows((prev) =>
@@ -337,33 +367,40 @@ export const App: React.FC = () => {
     );
   }, []);
 
-  // Project JSON Load
-  const handleLoadJson = useCallback(async (file: File) => {
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as ProjectData;
-      if (parsed.columns && parsed.rows && parsed.settings) {
-        setColumns(parsed.columns);
-        setRows(parsed.rows);
-        setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
-        if (parsed.rows[0]) {
-          setActiveRowId(parsed.rows[0].id);
-          setActiveRoiId(parsed.rows[0].rois[0]?.id ?? null);
+  const handleLoadJson = useCallback(
+    async (file: File) => {
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text) as ProjectData;
+        if (parsed.columns && parsed.rows && parsed.settings) {
+          setColumns(parsed.columns);
+          setRows(parsed.rows);
+          setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
+          if (parsed.rows[0]) {
+            setActiveRowId(parsed.rows[0].id);
+            setActiveRoiId(parsed.rows[0].rois[0]?.id ?? null);
+          }
+          showToast(lang === 'zh' ? '工程文件已恢复' : 'Project JSON loaded');
         }
+      } catch (err) {
+        console.error('Failed to load project JSON:', err);
+        alert('Invalid .zoomgrid.json project file.');
       }
-    } catch (err) {
-      console.error('Failed to load project JSON:', err);
-      alert('Invalid .zoomgrid.json project file.');
-    }
-  }, []);
+    },
+    [lang, showToast]
+  );
 
-  // Exporters
   const runExport = async (fmt: 'pdf' | 'svg' | 'png') => {
     setExportingFormat(fmt);
     try {
       if (fmt === 'pdf') await exportVectorPdf(columns, rows, settings);
       else if (fmt === 'svg') await exportVectorSvg(columns, rows, settings);
       else await exportHighDpiPng(columns, rows, settings);
+      showToast(
+        lang === 'zh'
+          ? `已本地导出 ${fmt.toUpperCase()} 文件`
+          : `Exported ${fmt.toUpperCase()} locally`
+      );
     } catch (err) {
       console.error(`Export ${fmt} failed:`, err);
       alert(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -378,14 +415,19 @@ export const App: React.FC = () => {
   );
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-slate-950 text-slate-100">
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#f4f5f7] dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
       <TopBar
         lang={lang}
+        darkMode={darkMode}
+        onToggleDarkMode={() => setDarkMode((d) => !d)}
         onToggleLang={() => setLang((l) => (l === 'zh' ? 'en' : 'zh'))}
         onOpenGuide={() => setShowOnboarding(true)}
         onLoadDemo={handleLoadDemo}
         onClearAll={handleClearAll}
-        onSaveJson={() => exportProjectJson(columns, rows, settings)}
+        onSaveJson={() => {
+          exportProjectJson(columns, rows, settings);
+          showToast(lang === 'zh' ? '已保存 Rebuttal 工程 JSON' : 'Saved .zoomgrid.json');
+        }}
         onLoadJson={handleLoadJson}
         onExportPdf={() => runExport('pdf')}
         onExportSvg={() => runExport('svg')}
@@ -448,6 +490,8 @@ export const App: React.FC = () => {
           onClose={() => setShowLatexModal(false)}
         />
       )}
+
+      <Toast message={toastMsg} />
     </div>
   );
 };

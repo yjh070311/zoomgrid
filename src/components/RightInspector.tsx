@@ -25,6 +25,7 @@ import {
   type SampleRow,
 } from '../types';
 import { t } from '../i18n';
+import { SegmentedControl, Switch } from './ui/Primitives';
 
 interface RightInspectorProps {
   lang: Lang;
@@ -73,18 +74,21 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
     }
   };
 
+  const selectCls =
+    'w-full px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400/40';
+  const sectionLabelCls =
+    'text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400';
+
   return (
-    <aside className="w-72 shrink-0 border-l border-slate-800 bg-slate-900/90 flex flex-col overflow-hidden select-none">
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+    <aside className="w-72 shrink-0 border-l border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-950 flex flex-col overflow-hidden select-none">
+      <div className="flex-1 overflow-y-auto p-4 space-y-5">
         {/* 1. Journal Preset */}
-        <section className="space-y-1.5">
-          <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">
-            {t(lang, 'journalPreset')}
-          </label>
+        <section className="space-y-2">
+          <label className={`${sectionLabelCls} block`}>{t(lang, 'journalPreset')}</label>
           <select
             value={settings.presetId}
             onChange={(e) => handlePresetChange(e.target.value as JournalPresetId)}
-            className="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+            className={selectCls}
           >
             {JOURNAL_PRESETS.map((p) => (
               <option key={p.id} value={p.id}>
@@ -95,7 +99,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
           {settings.presetId === 'custom' && (
             <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-xs text-slate-300">{t(lang, 'customWidth')}</span>
+              <span className="text-xs text-zinc-600 dark:text-zinc-300">
+                {t(lang, 'customWidth')}
+              </span>
               <input
                 type="number"
                 min={40}
@@ -105,91 +111,79 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 onChange={(e) =>
                   onUpdateSettings({ customWidthMm: Number(e.target.value) || 175 })
                 }
-                className="w-20 px-2 py-1 rounded bg-slate-800 border border-slate-700 text-xs text-right font-mono text-white"
+                className="w-20 px-2 py-1 rounded-md bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-right font-mono tabular-nums text-zinc-900 dark:text-zinc-100"
               />
             </div>
           )}
         </section>
 
         {/* 2. Inset Layout + Pixelated Mode */}
-        <section className="space-y-2.5 pt-2 border-t border-slate-800/80">
-          <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">
-            {t(lang, 'insetLayout')}
-          </label>
-          <div className="grid grid-cols-3 gap-1">
-            {(
-              [
-                { id: 'bottom_split', label: t(lang, 'layoutBottom') },
-                { id: 'right_stack', label: t(lang, 'layoutRight') },
-                { id: 'corner_inset', label: t(lang, 'layoutCorner') },
-              ] as Array<{ id: InsetLayout; label: string }>
-            ).map((item) => (
-              <button
-                key={item.id}
-                onClick={() => onUpdateSettings({ insetLayout: item.id })}
-                className={`py-1.5 px-1 rounded-md border text-[11px] font-medium transition cursor-pointer text-center ${
-                  settings.insetLayout === item.id
-                    ? 'bg-indigo-600 border-indigo-500 text-white shadow'
-                    : 'bg-slate-800/70 border-slate-700/70 text-slate-300 hover:border-slate-600'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+        <section className="space-y-3 pt-4 border-t border-zinc-100 dark:border-zinc-800/80">
+          <label className={`${sectionLabelCls} block`}>{t(lang, 'insetLayout')}</label>
+          <div className="w-full flex">
+            <SegmentedControl<InsetLayout>
+              value={settings.insetLayout}
+              onChange={(v) => onUpdateSettings({ insetLayout: v })}
+              size="xs"
+              options={[
+                { value: 'bottom_split', label: t(lang, 'layoutBottom') },
+                { value: 'right_stack', label: t(lang, 'layoutRight') },
+                { value: 'corner_inset', label: t(lang, 'layoutCorner') },
+              ]}
+            />
           </div>
 
           {settings.insetLayout === 'corner_inset' && (
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] text-slate-400">{t(lang, 'cornerPos')}</span>
-              <div className="grid grid-cols-4 gap-1">
-                {(['tl', 'tr', 'bl', 'br'] as CornerPosition[]).map((pos) => (
-                  <button
-                    key={pos}
-                    onClick={() => onUpdateSettings({ cornerPosition: pos })}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono uppercase cursor-pointer ${
-                      settings.cornerPosition === pos
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-slate-800 text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    {pos}
-                  </button>
-                ))}
-              </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                {t(lang, 'cornerPos')}
+              </span>
+              <SegmentedControl<CornerPosition>
+                value={settings.cornerPosition}
+                onChange={(v) => onUpdateSettings({ cornerPosition: v })}
+                size="xs"
+                options={[
+                  { value: 'tl', label: 'TL' },
+                  { value: 'tr', label: 'TR' },
+                  { value: 'bl', label: 'BL' },
+                  { value: 'br', label: 'BR' },
+                ]}
+              />
             </div>
           )}
 
-          {/* Crisp Pixel Toggle */}
-          <label className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-800/60 border border-slate-700/70 cursor-pointer">
+          {/* Crisp Pixel Switch Card */}
+          <div className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800">
             <div className="min-w-0">
-              <div className="text-xs font-medium text-slate-100 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                 <span>{t(lang, 'pixelatedMode')}</span>
               </div>
-              <div className="text-[10px] text-slate-400 mt-0.5">{t(lang, 'pixelatedDesc')}</div>
+              <div className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-snug">
+                {t(lang, 'pixelatedDesc')}
+              </div>
             </div>
-            <input
-              type="checkbox"
+            <Switch
               checked={settings.pixelated}
-              onChange={(e) => onUpdateSettings({ pixelated: e.target.checked })}
-              className="accent-indigo-500 w-4 h-4 shrink-0"
+              onChange={(v) => onUpdateSettings({ pixelated: v })}
+              ariaLabel={t(lang, 'pixelatedMode')}
             />
-          </label>
+          </div>
         </section>
 
         {/* 3. Synced ROI Boxes */}
         {activeRow && (
-          <section className="space-y-2 pt-2 border-t border-slate-800/80">
+          <section className="space-y-2.5 pt-4 border-t border-zinc-100 dark:border-zinc-800/80">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Crosshair className="w-3.5 h-3.5 text-rose-400" />
+              <span className={`${sectionLabelCls} flex items-center gap-1.5`}>
+                <Crosshair className="w-3.5 h-3.5 text-zinc-500" />
                 {t(lang, 'roiTitle')}
               </span>
               <button
                 onClick={() => onAddRoi(activeRow.id)}
                 disabled={activeRow.rois.length >= 2}
                 title={activeRow.rois.length >= 2 ? t(lang, 'maxRoiHint') : t(lang, 'addRoi')}
-                className="flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 disabled:opacity-35 cursor-pointer"
+                className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 disabled:opacity-35 cursor-pointer"
               >
                 <Plus className="w-3 h-3" />
                 <span>ROI</span>
@@ -203,19 +197,19 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   <div
                     key={roi.id}
                     onClick={() => onSelectRoi(roi.id)}
-                    className={`p-2 rounded-lg border transition cursor-pointer space-y-2 ${
+                    className={`p-2.5 rounded-xl border transition cursor-pointer space-y-2 ${
                       isSelected
-                        ? 'bg-slate-800 border-indigo-500/60'
-                        : 'bg-slate-800/50 border-slate-700/60 hover:border-slate-600'
+                        ? 'bg-zinc-50 dark:bg-zinc-900 border-zinc-400 dark:border-zinc-600 shadow-2xs'
+                        : 'bg-white dark:bg-zinc-950 border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span
-                          className="w-3 h-3 rounded-sm border border-white/30"
+                          className="w-3 h-3 rounded-full ring-1 ring-black/15"
                           style={{ backgroundColor: roi.color }}
                         />
-                        <span className="text-xs font-semibold text-slate-200">
+                        <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                           ROI #{idx + 1}
                         </span>
                       </div>
@@ -224,7 +218,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                           e.stopPropagation();
                           onDeleteRoi(activeRow.id, roi.id);
                         }}
-                        className="p-0.5 text-slate-400 hover:text-rose-400 cursor-pointer"
+                        className="p-0.5 text-zinc-400 hover:text-rose-500 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -239,8 +233,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                           }}
                           className={`w-4 h-4 rounded-full transition cursor-pointer ${
                             roi.color === hex
-                              ? 'ring-2 ring-white ring-offset-1 ring-offset-slate-800 scale-110'
-                              : 'opacity-70 hover:opacity-100'
+                              ? 'ring-2 ring-zinc-900 dark:ring-white ring-offset-2 ring-offset-white dark:ring-offset-zinc-900 scale-105'
+                              : 'opacity-75 hover:opacity-100'
                           }`}
                           style={{ backgroundColor: hex }}
                         />
@@ -254,48 +248,46 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
         )}
 
         {/* 4. Auto Metrics & Error Heatmap */}
-        <section className="space-y-2.5 pt-2 border-t border-slate-800/80">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-            <Activity className="w-3.5 h-3.5 text-emerald-400" />
+        <section className="space-y-3 pt-4 border-t border-zinc-100 dark:border-zinc-800/80">
+          <span className={`${sectionLabelCls} flex items-center gap-1.5`}>
+            <Activity className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             {t(lang, 'metricsTitle')}
           </span>
 
           {!hasGtColumn && (
-            <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-200 leading-relaxed">
+            <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
               {t(lang, 'noGtNotice')}
             </div>
           )}
 
-          <label className="flex items-center justify-between text-xs text-slate-200 cursor-pointer">
+          <div className="flex items-center justify-between text-xs text-zinc-700 dark:text-zinc-200">
             <span>{t(lang, 'showMetrics')}</span>
-            <input
-              type="checkbox"
+            <Switch
               checked={settings.showMetricsBadge}
-              onChange={(e) => onUpdateSettings({ showMetricsBadge: e.target.checked })}
-              className="accent-indigo-500 w-3.5 h-3.5"
+              onChange={(v) => onUpdateSettings({ showMetricsBadge: v })}
             />
-          </label>
+          </div>
 
-          <label className="flex items-center justify-between text-xs text-slate-200 cursor-pointer">
+          <div className="flex items-center justify-between text-xs text-zinc-700 dark:text-zinc-200">
             <span>{t(lang, 'showErrorMap')}</span>
-            <input
-              type="checkbox"
+            <Switch
               checked={settings.showErrorHeatmap}
-              onChange={(e) => onUpdateSettings({ showErrorHeatmap: e.target.checked })}
-              className="accent-indigo-500 w-3.5 h-3.5"
+              onChange={(v) => onUpdateSettings({ showErrorHeatmap: v })}
             />
-          </label>
+          </div>
 
           {settings.showErrorHeatmap && (
-            <div className="p-2.5 rounded-lg bg-slate-800/60 border border-slate-700/60 space-y-2">
+            <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] text-slate-300">{t(lang, 'colormap')}</span>
+                <span className="text-[11px] text-zinc-600 dark:text-zinc-300">
+                  {t(lang, 'colormap')}
+                </span>
                 <select
                   value={settings.colormap}
                   onChange={(e) =>
                     onUpdateSettings({ colormap: e.target.value as ColormapName })
                   }
-                  className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-xs text-white"
+                  className="px-2 py-0.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 text-xs text-zinc-900 dark:text-zinc-100"
                 >
                   <option value="turbo">Turbo</option>
                   <option value="viridis">Viridis</option>
@@ -303,9 +295,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </select>
               </div>
               <div>
-                <div className="flex justify-between text-[11px] text-slate-300 mb-1">
+                <div className="flex justify-between text-[11px] text-zinc-600 dark:text-zinc-300 mb-1.5">
                   <span>{t(lang, 'errorGain')}</span>
-                  <span className="font-mono text-emerald-300">{settings.errorGain.toFixed(1)}×</span>
+                  <span className="font-mono tabular-nums font-semibold text-zinc-900 dark:text-zinc-100">
+                    {settings.errorGain.toFixed(1)}×
+                  </span>
                 </div>
                 <input
                   type="range"
@@ -314,7 +308,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   step={0.5}
                   value={settings.errorGain}
                   onChange={(e) => onUpdateSettings({ errorGain: Number(e.target.value) })}
-                  className="w-full accent-emerald-500"
+                  className="w-full studio-slider"
                 />
               </div>
             </div>
@@ -322,28 +316,28 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
         </section>
 
         {/* Collapsible Accordion A: Advanced Typography & Spacing */}
-        <section className="pt-2 border-t border-slate-800/80">
+        <section className="pt-3 border-t border-zinc-100 dark:border-zinc-800/80">
           <button
             onClick={() => setAdvancedOpen((o) => !o)}
-            className="w-full flex items-center justify-between text-xs font-semibold text-slate-300 hover:text-white py-1 cursor-pointer"
+            className="w-full flex items-center justify-between text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white py-1 cursor-pointer"
           >
             <span className="flex items-center gap-1.5">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+              <SlidersHorizontal className="w-3.5 h-3.5 text-zinc-400" />
               {t(lang, 'advancedTitle')}
             </span>
             {advancedOpen ? (
-              <ChevronDown className="w-4 h-4 text-slate-400" />
+              <ChevronDown className="w-4 h-4 text-zinc-400" />
             ) : (
-              <ChevronRight className="w-4 h-4 text-slate-400" />
+              <ChevronRight className="w-4 h-4 text-zinc-400" />
             )}
           </button>
 
           {advancedOpen && (
-            <div className="mt-2.5 space-y-3 pl-1">
+            <div className="mt-3 space-y-3.5 pl-0.5">
               <div>
-                <div className="flex justify-between text-[11px] text-slate-300 mb-1">
+                <div className="flex justify-between text-[11px] text-zinc-600 dark:text-zinc-300 mb-1.5">
                   <span>{t(lang, 'insetScale')}</span>
-                  <span className="font-mono text-indigo-300">
+                  <span className="font-mono tabular-nums text-zinc-900 dark:text-zinc-100">
                     {Math.round(settings.insetRatio * 100)}%
                   </span>
                 </div>
@@ -353,14 +347,14 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   max={55}
                   value={Math.round(settings.insetRatio * 100)}
                   onChange={(e) => onUpdateSettings({ insetRatio: Number(e.target.value) / 100 })}
-                  className="w-full accent-indigo-500"
+                  className="w-full studio-slider"
                 />
               </div>
 
               <div>
-                <div className="flex justify-between text-[11px] text-slate-300 mb-1">
+                <div className="flex justify-between text-[11px] text-zinc-600 dark:text-zinc-300 mb-1.5">
                   <span>{t(lang, 'strokeWidth')}</span>
-                  <span className="font-mono text-indigo-300">
+                  <span className="font-mono tabular-nums text-zinc-900 dark:text-zinc-100">
                     {settings.boxLineWidthPt.toFixed(1)} pt
                   </span>
                 </div>
@@ -371,57 +365,43 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   step={0.1}
                   value={settings.boxLineWidthPt}
                   onChange={(e) => onUpdateSettings({ boxLineWidthPt: Number(e.target.value) })}
-                  className="w-full accent-indigo-500"
+                  className="w-full studio-slider"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-1.5">
-                <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
-                  <span>{t(lang, 'colGap')}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={10}
-                    step={0.5}
-                    value={settings.colGapMm}
-                    onChange={(e) => onUpdateSettings({ colGapMm: Number(e.target.value) || 0 })}
-                    className="px-1.5 py-1 rounded bg-slate-800 border border-slate-700 text-xs font-mono text-white"
-                  />
-                </label>
-                <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
-                  <span>{t(lang, 'rowGap')}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={12}
-                    step={0.5}
-                    value={settings.rowGapMm}
-                    onChange={(e) => onUpdateSettings({ rowGapMm: Number(e.target.value) || 0 })}
-                    className="px-1.5 py-1 rounded bg-slate-800 border border-slate-700 text-xs font-mono text-white"
-                  />
-                </label>
-                <label className="flex flex-col gap-0.5 text-[10px] text-slate-400">
-                  <span>{t(lang, 'insetGap')}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={6}
-                    step={0.2}
-                    value={settings.insetGapMm}
-                    onChange={(e) => onUpdateSettings({ insetGapMm: Number(e.target.value) || 0 })}
-                    className="px-1.5 py-1 rounded bg-slate-800 border border-slate-700 text-xs font-mono text-white"
-                  />
-                </label>
+                {[
+                  { label: t(lang, 'colGap'), val: settings.colGapMm, key: 'colGapMm' as const, step: 0.5 },
+                  { label: t(lang, 'rowGap'), val: settings.rowGapMm, key: 'rowGapMm' as const, step: 0.5 },
+                  { label: t(lang, 'insetGap'), val: settings.insetGapMm, key: 'insetGapMm' as const, step: 0.2 },
+                ].map((f) => (
+                  <label key={f.key} className="flex flex-col gap-1 text-[10px] text-zinc-500 dark:text-zinc-400">
+                    <span>{f.label}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={12}
+                      step={f.step}
+                      value={f.val}
+                      onChange={(e) =>
+                        onUpdateSettings({ [f.key]: Number(e.target.value) || 0 })
+                      }
+                      className="px-2 py-1 rounded-md bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-mono tabular-nums text-zinc-900 dark:text-zinc-100"
+                    />
+                  </label>
+                ))}
               </div>
 
               <div className="space-y-1.5">
-                <span className="text-[11px] text-slate-400 block">{t(lang, 'fontFamily')}</span>
+                <span className="text-[11px] text-zinc-500 dark:text-zinc-400 block">
+                  {t(lang, 'fontFamily')}
+                </span>
                 <select
                   value={settings.fontFamily}
                   onChange={(e) =>
                     onUpdateSettings({ fontFamily: e.target.value as 'times' | 'helvetica' })
                   }
-                  className="w-full px-2 py-1.5 rounded bg-slate-800 border border-slate-700 text-xs text-white"
+                  className={selectCls}
                 >
                   <option value="times">{t(lang, 'fontTimes')}</option>
                   <option value="helvetica">{t(lang, 'fontHelvetica')}</option>
@@ -429,9 +409,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               </div>
 
               <div>
-                <div className="flex justify-between text-[11px] text-slate-300 mb-1">
+                <div className="flex justify-between text-[11px] text-zinc-600 dark:text-zinc-300 mb-1.5">
                   <span>{t(lang, 'fontSize')}</span>
-                  <span className="font-mono text-indigo-300">{settings.fontSizePt.toFixed(1)} pt</span>
+                  <span className="font-mono tabular-nums text-zinc-900 dark:text-zinc-100">
+                    {settings.fontSizePt.toFixed(1)} pt
+                  </span>
                 </div>
                 <input
                   type="range"
@@ -440,31 +422,29 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   step={0.5}
                   value={settings.fontSizePt}
                   onChange={(e) => onUpdateSettings({ fontSizePt: Number(e.target.value) })}
-                  className="w-full accent-indigo-500"
+                  className="w-full studio-slider"
                 />
               </div>
 
               <div className="flex items-center justify-between">
-                <span className="text-[11px] text-slate-300">{t(lang, 'labelPos')}</span>
-                <div className="flex rounded overflow-hidden border border-slate-700">
-                  {(['top', 'bottom'] as const).map((pos) => (
-                    <button
-                      key={pos}
-                      onClick={() => onUpdateSettings({ labelPosition: pos })}
-                      className={`px-2 py-0.5 text-[11px] cursor-pointer ${
-                        settings.labelPosition === pos
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-slate-800 text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      {pos === 'top' ? t(lang, 'posTop') : t(lang, 'posBottom')}
-                    </button>
-                  ))}
-                </div>
+                <span className="text-[11px] text-zinc-600 dark:text-zinc-300">
+                  {t(lang, 'labelPos')}
+                </span>
+                <SegmentedControl<'top' | 'bottom'>
+                  value={settings.labelPosition}
+                  onChange={(v) => onUpdateSettings({ labelPosition: v })}
+                  size="xs"
+                  options={[
+                    { value: 'top', label: t(lang, 'posTop') },
+                    { value: 'bottom', label: t(lang, 'posBottom') },
+                  ]}
+                />
               </div>
 
               <div className="flex items-center justify-between">
-                <span className="text-[11px] text-slate-300">{t(lang, 'prefixStyle')}</span>
+                <span className="text-[11px] text-zinc-600 dark:text-zinc-300">
+                  {t(lang, 'prefixStyle')}
+                </span>
                 <select
                   value={settings.labelPrefixStyle}
                   onChange={(e) =>
@@ -472,7 +452,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       labelPrefixStyle: e.target.value as FigureSettings['labelPrefixStyle'],
                     })
                   }
-                  className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-xs text-white"
+                  className="px-2 py-1 rounded-md bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-900 dark:text-zinc-100"
                 >
                   <option value="abc_paren">{t(lang, 'prefixParen')}</option>
                   <option value="abc_dot">{t(lang, 'prefixDot')}</option>
@@ -480,49 +460,43 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </select>
               </div>
 
-              <label className="flex items-center justify-between text-[11px] text-slate-300 cursor-pointer">
+              <div className="flex items-center justify-between text-[11px] text-zinc-600 dark:text-zinc-300">
                 <span>{t(lang, 'showRowLabels')}</span>
-                <input
-                  type="checkbox"
+                <Switch
                   checked={settings.showRowLabels}
-                  onChange={(e) => onUpdateSettings({ showRowLabels: e.target.checked })}
-                  className="accent-indigo-500 w-3.5 h-3.5"
+                  onChange={(v) => onUpdateSettings({ showRowLabels: v })}
                 />
-              </label>
+              </div>
 
               <div className="flex items-center justify-between">
-                <span className="text-[11px] text-slate-300">{t(lang, 'exportDpi')}</span>
-                <div className="flex rounded overflow-hidden border border-slate-700">
-                  {([300, 600] as const).map((dpi) => (
-                    <button
-                      key={dpi}
-                      onClick={() => onUpdateSettings({ exportDpi: dpi })}
-                      className={`px-2.5 py-0.5 text-[11px] font-mono cursor-pointer ${
-                        settings.exportDpi === dpi
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-slate-800 text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      {dpi} DPI
-                    </button>
-                  ))}
-                </div>
+                <span className="text-[11px] text-zinc-600 dark:text-zinc-300">
+                  {t(lang, 'exportDpi')}
+                </span>
+                <SegmentedControl<'300' | '600'>
+                  value={String(settings.exportDpi) as '300' | '600'}
+                  onChange={(v) => onUpdateSettings({ exportDpi: Number(v) as 300 | 600 })}
+                  size="xs"
+                  options={[
+                    { value: '300', label: '300 DPI' },
+                    { value: '600', label: '600 DPI' },
+                  ]}
+                />
               </div>
             </div>
           )}
         </section>
 
-        {/* Collapsible Accordion B: Reorder / Delete Columns */}
-        <section className="pt-2 border-t border-slate-800/80">
+        {/* Collapsible Accordion B: Manage Columns */}
+        <section className="pt-3 border-t border-zinc-100 dark:border-zinc-800/80">
           <button
             onClick={() => setMatrixOpen((o) => !o)}
-            className="w-full flex items-center justify-between text-xs font-semibold text-slate-300 hover:text-white py-1 cursor-pointer"
+            className="w-full flex items-center justify-between text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white py-1 cursor-pointer"
           >
             <span>{t(lang, 'matrixManageTitle')}</span>
             {matrixOpen ? (
-              <ChevronDown className="w-4 h-4 text-slate-400" />
+              <ChevronDown className="w-4 h-4 text-zinc-400" />
             ) : (
-              <ChevronRight className="w-4 h-4 text-slate-400" />
+              <ChevronRight className="w-4 h-4 text-zinc-400" />
             )}
           </button>
 
@@ -531,9 +505,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               {columns.map((col, idx) => (
                 <div
                   key={col.id}
-                  className="flex items-center justify-between gap-1.5 px-2 py-1 rounded bg-slate-800/60 border border-slate-700/60 text-xs"
+                  className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800 text-xs"
                 >
-                  <span className="truncate text-slate-200">
+                  <span className="truncate text-zinc-700 dark:text-zinc-200">
                     ({String.fromCharCode(97 + idx)}) {col.label}
                   </span>
                   <div className="flex items-center gap-0.5 shrink-0">
@@ -541,7 +515,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       onClick={() => onMoveColumn(col.id, -1)}
                       disabled={idx === 0}
                       title={t(lang, 'moveLeft')}
-                      className="p-0.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer"
+                      className="p-0.5 text-zinc-400 hover:text-zinc-900 dark:hover:text-white disabled:opacity-25 cursor-pointer"
                     >
                       <ArrowLeft className="w-3 h-3" />
                     </button>
@@ -549,7 +523,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       onClick={() => onMoveColumn(col.id, 1)}
                       disabled={idx === columns.length - 1}
                       title={t(lang, 'moveRight')}
-                      className="p-0.5 text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer"
+                      className="p-0.5 text-zinc-400 hover:text-zinc-900 dark:hover:text-white disabled:opacity-25 cursor-pointer"
                     >
                       <ArrowRight className="w-3 h-3" />
                     </button>
@@ -557,7 +531,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       onClick={() => onDeleteColumn(col.id)}
                       disabled={columns.length <= 1}
                       title={t(lang, 'deleteCol')}
-                      className="p-0.5 text-slate-400 hover:text-rose-400 disabled:opacity-25 cursor-pointer"
+                      className="p-0.5 text-zinc-400 hover:text-rose-500 disabled:opacity-25 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -569,7 +543,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
         </section>
       </div>
 
-      <div className="p-2.5 border-t border-slate-800 bg-slate-950/60 text-[10px] text-slate-400 leading-relaxed">
+      <div className="px-4 py-2.5 border-t border-zinc-100 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-900/50 text-[10px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
         {t(lang, 'rebuttalTip')}
       </div>
     </aside>
