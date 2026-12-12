@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronRight,
   Crosshair,
+  Lock,
   Plus,
   SlidersHorizontal,
   Sparkles,
@@ -30,10 +31,14 @@ import { SegmentedControl, Switch } from './ui/Primitives';
 interface RightInspectorProps {
   lang: Lang;
   columns: MethodColumn[];
+  rows: SampleRow[];
   activeRow: SampleRow | undefined;
   activeRoiId: string | null;
   settings: FigureSettings;
   hasGtColumn: boolean;
+  onSelectRow: (rowId: string) => void;
+  onRenameRow: (rowId: string, label: string) => void;
+  onDeleteRow: (rowId: string) => void;
   onSelectRoi: (roiId: string) => void;
   onAddRoi: (rowId: string) => void;
   onUpdateRoi: (rowId: string, roiId: string, patch: Partial<RoiBox>) => void;
@@ -46,10 +51,14 @@ interface RightInspectorProps {
 export const RightInspector: React.FC<RightInspectorProps> = ({
   lang,
   columns,
+  rows,
   activeRow,
   activeRoiId,
   settings,
   hasGtColumn,
+  onSelectRow,
+  onRenameRow,
+  onDeleteRow,
   onSelectRoi,
   onAddRoi,
   onUpdateRoi,
@@ -134,21 +143,31 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </div>
 
           {settings.insetLayout === 'corner_inset' && (
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                {t(lang, 'cornerPos')}
-              </span>
-              <SegmentedControl<CornerPosition>
-                value={settings.cornerPosition}
-                onChange={(v) => onUpdateSettings({ cornerPosition: v })}
-                size="xs"
-                options={[
-                  { value: 'tl', label: 'TL' },
-                  { value: 'tr', label: 'TR' },
-                  { value: 'bl', label: 'BL' },
-                  { value: 'br', label: 'BR' },
-                ]}
-              />
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                  {t(lang, 'cornerPos')}
+                </span>
+                <SegmentedControl<CornerPosition>
+                  value={settings.cornerPosition}
+                  onChange={(v) => onUpdateSettings({ cornerPosition: v })}
+                  size="xs"
+                  options={[
+                    { value: 'tl', label: 'TL' },
+                    { value: 'tr', label: 'TR' },
+                    { value: 'bl', label: 'BL' },
+                    { value: 'br', label: 'BR' },
+                  ]}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                <span>{t(lang, 'showConnectors')}</span>
+                <Switch
+                  checked={settings.showConnectors}
+                  onChange={(v) => onUpdateSettings({ showConnectors: v })}
+                  ariaLabel={t(lang, 'showConnectors')}
+                />
+              </div>
             </div>
           )}
 
@@ -167,6 +186,24 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               checked={settings.pixelated}
               onChange={(v) => onUpdateSettings({ pixelated: v })}
               ariaLabel={t(lang, 'pixelatedMode')}
+            />
+          </div>
+
+          {/* Lock ROI Aspect Ratio */}
+          <div className="flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl bg-zinc-50/70 dark:bg-zinc-900/60 border border-zinc-200/70 dark:border-zinc-800/80">
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-zinc-800 dark:text-zinc-100 flex items-center gap-1.5">
+                <Lock className="w-3 h-3 text-zinc-500 dark:text-zinc-400 shrink-0" />
+                <span>{t(lang, 'lockRoiAspect')}</span>
+              </div>
+              <div className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-snug">
+                {t(lang, 'lockRoiAspectDesc')}
+              </div>
+            </div>
+            <Switch
+              checked={settings.lockRoiAspect}
+              onChange={(v) => onUpdateSettings({ lockRoiAspect: v })}
+              ariaLabel={t(lang, 'lockRoiAspect')}
             />
           </div>
         </section>
@@ -244,6 +281,12 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 );
               })}
             </div>
+
+            {activeRow.rois.length > 0 && (
+              <p className="text-[10px] text-zinc-400 dark:text-zinc-500 leading-snug">
+                {t(lang, 'roiKeyboardHint')}
+              </p>
+            )}
           </section>
         )}
 
@@ -265,14 +308,51 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <Switch
               checked={settings.showMetricsBadge}
               onChange={(v) => onUpdateSettings({ showMetricsBadge: v })}
+              ariaLabel={t(lang, 'showMetrics')}
             />
           </div>
+
+          {settings.showMetricsBadge && (
+            <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-zinc-600 dark:text-zinc-300">
+                  {t(lang, 'psnrChannel')}
+                </span>
+                <SegmentedControl<'rgb' | 'y'>
+                  value={settings.psnrChannel}
+                  onChange={(v) => onUpdateSettings({ psnrChannel: v })}
+                  size="xs"
+                  options={[
+                    { value: 'rgb', label: t(lang, 'channelRgb') },
+                    { value: 'y', label: t(lang, 'channelY') },
+                  ]}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-zinc-600 dark:text-zinc-300">
+                  {t(lang, 'metricsPos')}
+                </span>
+                <SegmentedControl<CornerPosition>
+                  value={settings.metricsPosition}
+                  onChange={(v) => onUpdateSettings({ metricsPosition: v })}
+                  size="xs"
+                  options={[
+                    { value: 'tl', label: 'TL' },
+                    { value: 'tr', label: 'TR' },
+                    { value: 'bl', label: 'BL' },
+                    { value: 'br', label: 'BR' },
+                  ]}
+                />
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center justify-between text-xs text-zinc-700 dark:text-zinc-200">
             <span>{t(lang, 'showErrorMap')}</span>
             <Switch
               checked={settings.showErrorHeatmap}
               onChange={(v) => onUpdateSettings({ showErrorHeatmap: v })}
+              ariaLabel={t(lang, 'showErrorMap')}
             />
           </div>
 
@@ -465,6 +545,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <Switch
                   checked={settings.showRowLabels}
                   onChange={(v) => onUpdateSettings({ showRowLabels: v })}
+                  ariaLabel={t(lang, 'showRowLabels')}
                 />
               </div>
 
@@ -501,43 +582,88 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </button>
 
           {matrixOpen && (
-            <div className="mt-2 space-y-1.5">
-              {columns.map((col, idx) => (
-                <div
-                  key={col.id}
-                  className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800 text-xs"
-                >
-                  <span className="truncate text-zinc-700 dark:text-zinc-200">
-                    ({String.fromCharCode(97 + idx)}) {col.label}
-                  </span>
-                  <div className="flex items-center gap-0.5 shrink-0">
+            <div className="mt-2 space-y-3">
+              <div className="space-y-1.5">
+                {columns.map((col, idx) => (
+                  <div
+                    key={col.id}
+                    className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800 text-xs"
+                  >
+                    <span className="truncate text-zinc-700 dark:text-zinc-200">
+                      ({String.fromCharCode(97 + idx)}) {col.label}
+                    </span>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onMoveColumn(col.id, -1)}
+                        disabled={idx === 0}
+                        aria-label={t(lang, 'moveLeft')}
+                        title={t(lang, 'moveLeft')}
+                        className="p-0.5 text-zinc-400 hover:text-zinc-900 dark:hover:text-white disabled:opacity-25 cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onMoveColumn(col.id, 1)}
+                        disabled={idx === columns.length - 1}
+                        aria-label={t(lang, 'moveRight')}
+                        title={t(lang, 'moveRight')}
+                        className="p-0.5 text-zinc-400 hover:text-zinc-900 dark:hover:text-white disabled:opacity-25 cursor-pointer"
+                      >
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteColumn(col.id)}
+                        disabled={columns.length <= 1}
+                        aria-label={t(lang, 'deleteCol')}
+                        title={t(lang, 'deleteCol')}
+                        className="p-0.5 text-zinc-400 hover:text-rose-500 disabled:opacity-25 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+                {rows.map((row, idx) => (
+                  <div
+                    key={row.id}
+                    onClick={() => onSelectRow(row.id)}
+                    className={`flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg border text-xs cursor-pointer ${
+                      row.id === activeRow?.id
+                        ? 'bg-zinc-100/90 dark:bg-zinc-800/80 border-zinc-300 dark:border-zinc-700'
+                        : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200/70 dark:border-zinc-800'
+                    }`}
+                  >
+                    <input
+                      type="text"
+                      value={row.label}
+                      placeholder={t(lang, 'rowPlaceholder')}
+                      aria-label={`${t(lang, 'rowPlaceholder')} ${idx + 1}`}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => onRenameRow(row.id, e.target.value)}
+                      className="min-w-0 flex-1 bg-transparent text-xs text-zinc-800 dark:text-zinc-100 focus:outline-none focus:bg-white dark:focus:bg-zinc-950 rounded px-1 py-0.5"
+                    />
                     <button
-                      onClick={() => onMoveColumn(col.id, -1)}
-                      disabled={idx === 0}
-                      title={t(lang, 'moveLeft')}
-                      className="p-0.5 text-zinc-400 hover:text-zinc-900 dark:hover:text-white disabled:opacity-25 cursor-pointer"
-                    >
-                      <ArrowLeft className="w-3 h-3" />
-                    </button>
-                    <button
-                      onClick={() => onMoveColumn(col.id, 1)}
-                      disabled={idx === columns.length - 1}
-                      title={t(lang, 'moveRight')}
-                      className="p-0.5 text-zinc-400 hover:text-zinc-900 dark:hover:text-white disabled:opacity-25 cursor-pointer"
-                    >
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
-                    <button
-                      onClick={() => onDeleteColumn(col.id)}
-                      disabled={columns.length <= 1}
-                      title={t(lang, 'deleteCol')}
-                      className="p-0.5 text-zinc-400 hover:text-rose-500 disabled:opacity-25 cursor-pointer"
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteRow(row.id);
+                      }}
+                      disabled={rows.length <= 1}
+                      aria-label={t(lang, 'deleteRow')}
+                      title={t(lang, 'deleteRow')}
+                      className="p-0.5 text-zinc-400 hover:text-rose-500 disabled:opacity-25 cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
         </section>

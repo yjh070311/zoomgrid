@@ -10,11 +10,13 @@ import {
   HelpCircle,
   Languages,
   Moon,
+  Redo2,
   Save,
   ShieldCheck,
   Sparkles,
   Sun,
   Trash2,
+  Undo2,
 } from 'lucide-react';
 import type { Lang } from '../types';
 import { t } from '../i18n';
@@ -26,6 +28,10 @@ interface TopBarProps {
   onToggleLang: () => void;
   onOpenGuide: () => void;
   onLoadDemo: (which: 'cv' | 'depth') => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
   onClearAll: () => void;
   onSaveJson: () => void;
   onLoadJson: (file: File) => void;
@@ -43,6 +49,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleLang,
   onOpenGuide,
   onLoadDemo,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
   onClearAll,
   onSaveJson,
   onLoadJson,
@@ -95,6 +105,29 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button onClick={() => onLoadDemo('depth')} className={ghostBtn}>
           <Sparkles className="w-3.5 h-3.5 text-sky-500 shrink-0" />
           <span>{t(lang, 'demoDepth')}</span>
+        </button>
+
+        <div className="w-px h-4 bg-zinc-200 dark:bg-zinc-800 mx-0.5" />
+
+        <button
+          type="button"
+          onClick={onUndo}
+          disabled={!canUndo}
+          aria-label={t(lang, 'undo')}
+          title={t(lang, 'undo')}
+          className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+        >
+          <Undo2 className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={onRedo}
+          disabled={!canRedo}
+          aria-label={t(lang, 'redo')}
+          title={t(lang, 'redo')}
+          className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+        >
+          <Redo2 className="w-3.5 h-3.5" />
         </button>
 
         <div className="w-px h-4 bg-zinc-200 dark:bg-zinc-800 mx-0.5" />

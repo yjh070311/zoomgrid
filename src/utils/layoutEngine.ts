@@ -1,6 +1,7 @@
 import {
   JOURNAL_PRESETS,
   type CellImage,
+  type CornerPosition,
   type FigureSettings,
   type MethodColumn,
   type RoiBox,
@@ -36,6 +37,7 @@ export interface ComputedCellLayout {
   insets: ComputedInsetLayout[];
   errorMapRectMm: RectMm | null;
   metricsText: string | null;
+  metricsPosition: CornerPosition;
 }
 
 export interface ComputedColumnLabel {
@@ -56,9 +58,49 @@ export interface ComputedFigureLayout {
   totalWidthMm: number;
   totalHeightMm: number;
   paddingMm: number;
+  metricsPosition: CornerPosition;
   cells: ComputedCellLayout[];
   columnLabels: ComputedColumnLabel[];
   rowLabels: ComputedRowLabel[];
+}
+
+/**
+ * Return the physical width/height aspect ratio of each inset slot for the active layout mode,
+ * so ROI boxes can lock aspect ratio without distorting magnified patches.
+ */
+export function getInsetSlotAspect(
+  settings: FigureSettings,
+  roiCount: number,
+  mainAspect: number,
+  colWidthMm?: number
+): number {
+  const safeAspect = mainAspect > 0 && Number.isFinite(mainAspect) ? mainAspect : 4 / 3;
+  const n = Math.max(1, Math.min(2, roiCount));
+  const ratio = Math.max(0.1, Math.min(0.85, settings.insetRatio));
+
+  if (settings.insetLayout === 'bottom_split') {
+    if (colWidthMm && colWidthMm > 0) {
+      const mainH = colWidthMm / safeAspect;
+      const eachW = Math.max(1, (colWidthMm - settings.insetGapMm * (n - 1)) / n);
+      const insetH = Math.max(1, mainH * ratio);
+      return eachW / insetH;
+    }
+    return safeAspect / (n * ratio);
+  }
+
+  if (settings.insetLayout === 'right_stack') {
+    if (colWidthMm && colWidthMm > 0) {
+      const insetW = Math.max(1, Math.min(colWidthMm * ratio, colWidthMm - settings.insetGapMm - 2));
+      const mainW = Math.max(2, colWidthMm - insetW - settings.insetGapMm);
+      const mainH = mainW / safeAspect;
+      const eachH = Math.max(1, (mainH - settings.insetGapMm * (n - 1)) / n);
+      return insetW / eachH;
+    }
+    return (ratio * safeAspect * n) / Math.max(0.1, 1 - ratio);
+  }
+
+  // corner_inset: insetW = mainW * ratio, insetH = mainH * ratio => exact mainAspect
+  return safeAspect;
 }
 
 export function getTargetWidthMm(settings: FigureSettings): number {
@@ -103,7 +145,8 @@ export function computeFigureLayout(
   const rowLabelWidthMm = settings.showRowLabels ? 8.5 : 0;
   const nCols = Math.max(1, columns.length);
   const usableWidthMm = totalWidthMm - paddingMm * 2 - rowLabelWidthMm;
-  const colWidthMm = (usableWidthMm - settings.colGapMm * (nCols - 1)) / nCols;
+  const colWidthMm = Math.max(4, (usableWidthMm - settings.colGapMm * (nCols - 1)) / nCols);
+  const metricsPosition: CornerPosition = settings.metricsPosition ?? 'tl';
 
   const fontHeightMm = settings.fontSizePt * PT_TO_MM;
   const labelBandHeightMm = fontHeightMm * 1.45 + 1.2;
@@ -140,8 +183,11 @@ export function computeFigureLayout(
     let cellTotalH = mainH;
 
     if (hasRois && settings.insetLayout === 'right_stack') {
-      const insetW = colWidthMm * settings.insetRatio;
-      mainW = colWidthMm - insetW - settings.insetGapMm;
+      const insetW = Math.min(
+        colWidthMm * settings.insetRatio,
+        Math.max(1, colWidthMm - settings.insetGapMm - 2)
+      );
+      mainW = Math.max(2, colWidthMm - insetW - settings.insetGapMm);
       mainH = mainW / aspect;
       cellTotalH = mainH;
     } else if (hasRois && settings.insetLayout === 'bottom_split') {
@@ -156,7 +202,8 @@ export function computeFigureLayout(
       cellTotalH = mainH;
     }
 
-    const errorStripH = showErrorStrip ? mainH * 0.52 : 0;
+    // Preserve 1:1 natural image aspect ratio across all layout modes (including right_stack)
+    const errorStripH = showErrorStrip ? colWidthMm / aspect : 0;
     const rowBlockH = cellTotalH + (showErrorStrip ? settings.insetGapMm + errorStripH : 0);
 
     if (settings.showRowLabels) {
@@ -186,7 +233,7 @@ export function computeFigureLayout(
           const insetY = cursorY + mainH + settings.insetGapMm;
           const insetH = mainH * settings.insetRatio;
           const n = rois.length;
-          const eachW = (colWidthMm - settings.insetGapMm * (n - 1)) / n;
+          const eachW = Math.max(1, (colWidthMm - settings.insetGapMm * (n - 1)) / n);
 
           rois.forEach((roi, k) => {
             const roiRectMm: RectMm = {
@@ -205,9 +252,9 @@ export function computeFigureLayout(
           });
         } else if (settings.insetLayout === 'right_stack') {
           const insetX = colX + mainW + settings.insetGapMm;
-          const insetW = colWidthMm - mainW - settings.insetGapMm;
+          const insetW = Math.max(1, colWidthMm - mainW - settings.insetGapMm);
           const n = rois.length;
-          const eachH = (mainH - settings.insetGapMm * (n - 1)) / n;
+          const eachH = Math.max(1, (mainH - settings.insetGapMm * (n - 1)) / n);
 
           rois.forEach((roi, k) => {
             const roiRectMm: RectMm = {
@@ -302,10 +349,15 @@ export function computeFigureLayout(
         : null;
 
       let metricsText: string | null = null;
-      if (settings.showMetricsBadge && image?.metrics && !col.isGroundTruth) {
-        metricsText = `${image.metrics.psnr.toFixed(2)} dB / ${image.metrics.ssim.toFixed(3)}`;
-      } else if (settings.showMetricsBadge && col.isGroundTruth && image) {
-        metricsText = 'Reference (GT)';
+      if (settings.showMetricsBadge && image) {
+        const customText = image.customMetricsText?.trim();
+        if (customText) {
+          metricsText = customText;
+        } else if (image.metrics && !col.isGroundTruth) {
+          metricsText = `${image.metrics.psnr.toFixed(2)} dB / ${image.metrics.ssim.toFixed(3)}`;
+        } else if (col.isGroundTruth) {
+          metricsText = 'Reference (GT)';
+        }
       }
 
       cells.push({
@@ -320,6 +372,7 @@ export function computeFigureLayout(
         insets: computedInsets,
         errorMapRectMm,
         metricsText,
+        metricsPosition,
       });
     });
 
@@ -349,6 +402,7 @@ export function computeFigureLayout(
     totalWidthMm,
     totalHeightMm,
     paddingMm,
+    metricsPosition,
     cells,
     columnLabels,
     rowLabels,

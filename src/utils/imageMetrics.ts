@@ -79,28 +79,119 @@ export function sampleColormap(name: ColormapName, tRaw: number): [number, numbe
   ];
 }
 
+/** Maximum error intensity (0..255) mapped to 1.0 on the active residual colormap */
+export function getErrorMaxValue(errorGain: number): number {
+  return Math.min(255, Math.round(255 / Math.max(0.5, errorGain)));
+}
+
+function computeSsimPlane(
+  pred: Uint8ClampedArray | Float32Array,
+  gt: Uint8ClampedArray | Float32Array,
+  width: number,
+  height: number,
+  stride: number,
+  offset: number
+): number {
+  const C1 = (0.01 * 255) ** 2;
+  const C2 = (0.03 * 255) ** 2;
+  const blockSize = 8;
+  let ssimSum = 0;
+  let blockCount = 0;
+
+  if (width >= blockSize && height >= blockSize) {
+    const cnt = blockSize * blockSize;
+    for (let by = 0; by + blockSize <= height; by += blockSize) {
+      for (let bx = 0; bx + blockSize <= width; bx += blockSize) {
+        let sumP = 0;
+        let sumG = 0;
+        let sumP2 = 0;
+        let sumG2 = 0;
+        let sumPG = 0;
+        for (let dy = 0; dy < blockSize; dy++) {
+          let idx = ((by + dy) * width + bx) * stride + offset;
+          for (let dx = 0; dx < blockSize; dx++) {
+            const vp = pred[idx];
+            const vg = gt[idx];
+            sumP += vp;
+            sumG += vg;
+            sumP2 += vp * vp;
+            sumG2 += vg * vg;
+            sumPG += vp * vg;
+            idx += stride;
+          }
+        }
+        const meanP = sumP / cnt;
+        const meanG = sumG / cnt;
+        const varP = Math.max(0, (sumP2 - sumP * meanP) / (cnt - 1));
+        const varG = Math.max(0, (sumG2 - sumG * meanG) / (cnt - 1));
+        const covPG = (sumPG - sumP * meanG) / (cnt - 1);
+        const num = (2 * meanP * meanG + C1) * (2 * covPG + C2);
+        const den = (meanP * meanP + meanG * meanG + C1) * (varP + varG + C2);
+        ssimSum += num / den;
+        blockCount++;
+      }
+    }
+  } else {
+    const cnt = width * height;
+    if (cnt > 1) {
+      let sumP = 0;
+      let sumG = 0;
+      let sumP2 = 0;
+      let sumG2 = 0;
+      let sumPG = 0;
+      for (let i = 0; i < cnt; i++) {
+        const idx = i * stride + offset;
+        const vp = pred[idx];
+        const vg = gt[idx];
+        sumP += vp;
+        sumG += vg;
+        sumP2 += vp * vp;
+        sumG2 += vg * vg;
+        sumPG += vp * vg;
+      }
+      const meanP = sumP / cnt;
+      const meanG = sumG / cnt;
+      const varP = Math.max(0, (sumP2 - sumP * meanP) / (cnt - 1));
+      const varG = Math.max(0, (sumG2 - sumG * meanG) / (cnt - 1));
+      const covPG = (sumPG - sumP * meanG) / (cnt - 1);
+      const num = (2 * meanP * meanG + C1) * (2 * covPG + C2);
+      const den = (meanP * meanP + meanG * meanG + C1) * (varP + varG + C2);
+      ssimSum = num / den;
+      blockCount = 1;
+    }
+  }
+
+  return blockCount > 0 ? Math.max(0, Math.min(1, ssimSum / blockCount)) : 1;
+}
+
 /**
- * Compute PSNR, SSIM, MAE and a |Pred - GT| error residual heatmap locally in browser.
- * Resamples both images to a common evaluation grid if dimensions differ slightly.
+ * Compute PSNR, SSIM, MAE and a |Pred - GT| error residual heatmap locally in browser
+ * at full native resolution (up to 2048px longest edge), supporting RGB and ITU-R BT.601 Y-channel.
  */
 export async function computeMetricsAndErrorMap(
   pred: CellImage,
   gt: CellImage,
   colormap: ColormapName,
-  errorGain: number
-): Promise<{ metrics: CellMetrics; errorMapDataUrl: string }> {
+  errorGain: number,
+  psnrChannel: 'rgb' | 'y' = 'rgb'
+): Promise<{ metrics: CellMetrics; errorMapDataUrl: string; errorMaxValue: number }> {
   const [predImg, gtImg] = await Promise.all([loadImage(pred.dataUrl), loadImage(gt.dataUrl)]);
 
-  const evalW = Math.min(gtImg.naturalWidth || gt.width, 512);
-  const evalH = Math.max(
-    1,
-    Math.round(((gtImg.naturalHeight || gt.height) / Math.max(1, gtImg.naturalWidth || gt.width)) * evalW)
-  );
+  const natW = gtImg.naturalWidth || gt.width || 1;
+  const natH = gtImg.naturalHeight || gt.height || 1;
+  const maxDim = 2048;
+  const scale = Math.min(1, maxDim / Math.max(1, natW, natH));
+  const evalW = Math.max(1, Math.round(natW * scale));
+  const evalH = Math.max(1, Math.round(natH * scale));
 
   const cPred = document.createElement('canvas');
   cPred.width = evalW;
   cPred.height = evalH;
   const ctxPred = cPred.getContext('2d', { willReadFrequently: true })!;
+  ctxPred.imageSmoothingEnabled =
+    (predImg.naturalWidth || pred.width) !== evalW ||
+    (predImg.naturalHeight || pred.height) !== evalH;
+  ctxPred.imageSmoothingQuality = 'high';
   ctxPred.drawImage(predImg, 0, 0, evalW, evalH);
   const dPred = ctxPred.getImageData(0, 0, evalW, evalH).data;
 
@@ -108,6 +199,8 @@ export async function computeMetricsAndErrorMap(
   cGt.width = evalW;
   cGt.height = evalH;
   const ctxGt = cGt.getContext('2d', { willReadFrequently: true })!;
+  ctxGt.imageSmoothingEnabled = natW !== evalW || natH !== evalH;
+  ctxGt.imageSmoothingQuality = 'high';
   ctxGt.drawImage(gtImg, 0, 0, evalW, evalH);
   const dGt = ctxGt.getImageData(0, 0, evalW, evalH).data;
 
@@ -119,95 +212,84 @@ export async function computeMetricsAndErrorMap(
   const dErr = errImgData.data;
 
   const nPixels = evalW * evalH;
+  const safeGain = Math.max(0.5, errorGain);
+  const errorMaxValue = getErrorMaxValue(safeGain);
   let mseSum = 0;
   let maeSum = 0;
+  let ssim: number;
 
-  // Luminance arrays for fast global+patch SSIM
-  const lumP = new Float32Array(nPixels);
-  const lumG = new Float32Array(nPixels);
+  if (psnrChannel === 'y') {
+    const lumP = new Float32Array(nPixels);
+    const lumG = new Float32Array(nPixels);
+    for (let i = 0; i < nPixels; i++) {
+      const o = i * 4;
+      const yp = 0.299 * dPred[o] + 0.587 * dPred[o + 1] + 0.114 * dPred[o + 2];
+      const yg = 0.299 * dGt[o] + 0.587 * dGt[o + 1] + 0.114 * dGt[o + 2];
+      lumP[i] = yp;
+      lumG[i] = yg;
 
-  for (let i = 0; i < nPixels; i++) {
-    const o = i * 4;
-    const dr = dPred[o] - dGt[o];
-    const dg = dPred[o + 1] - dGt[o + 1];
-    const db = dPred[o + 2] - dGt[o + 2];
+      const dy = yp - yg;
+      mseSum += dy * dy;
+      const absErr = Math.abs(dy);
+      maeSum += absErr;
 
-    mseSum += (dr * dr + dg * dg + db * db) / 3;
-    const absErr = (Math.abs(dr) + Math.abs(dg) + Math.abs(db)) / 3;
-    maeSum += absErr;
+      const normErr = Math.min(1, (absErr / 255) * safeGain);
+      const [cr, cg, cb] = sampleColormap(colormap, normErr);
+      dErr[o] = cr;
+      dErr[o + 1] = cg;
+      dErr[o + 2] = cb;
+      dErr[o + 3] = 255;
+    }
+    ssim = computeSsimPlane(lumP, lumG, evalW, evalH, 1, 0);
+  } else {
+    for (let i = 0; i < nPixels; i++) {
+      const o = i * 4;
+      const dr = dPred[o] - dGt[o];
+      const dg = dPred[o + 1] - dGt[o + 1];
+      const db = dPred[o + 2] - dGt[o + 2];
 
-    lumP[i] = 0.299 * dPred[o] + 0.587 * dPred[o + 1] + 0.114 * dPred[o + 2];
-    lumG[i] = 0.299 * dGt[o] + 0.587 * dGt[o + 1] + 0.114 * dGt[o + 2];
+      mseSum += (dr * dr + dg * dg + db * db) / 3;
+      const absErr = (Math.abs(dr) + Math.abs(dg) + Math.abs(db)) / 3;
+      maeSum += absErr;
 
-    const normErr = Math.min(1, (absErr / 255) * errorGain);
-    const [cr, cg, cb] = sampleColormap(colormap, normErr);
-    dErr[o] = cr;
-    dErr[o + 1] = cg;
-    dErr[o + 2] = cb;
-    dErr[o + 3] = 255;
+      const normErr = Math.min(1, (absErr / 255) * safeGain);
+      const [cr, cg, cb] = sampleColormap(colormap, normErr);
+      dErr[o] = cr;
+      dErr[o + 1] = cg;
+      dErr[o + 2] = cb;
+      dErr[o + 3] = 255;
+    }
+    const ssimR = computeSsimPlane(dPred, dGt, evalW, evalH, 4, 0);
+    const ssimG = computeSsimPlane(dPred, dGt, evalW, evalH, 4, 1);
+    const ssimB = computeSsimPlane(dPred, dGt, evalW, evalH, 4, 2);
+    ssim = (ssimR + ssimG + ssimB) / 3;
   }
 
   ctxErr.putImageData(errImgData, 0, 0);
+  const errorMapDataUrl = cErr.toDataURL('image/png');
+
+  // Release temporary canvas backing stores promptly
+  cPred.width = 0;
+  cPred.height = 0;
+  cGt.width = 0;
+  cGt.height = 0;
+  cErr.width = 0;
+  cErr.height = 0;
 
   const mse = mseSum / nPixels;
   const psnr = mse < 1e-6 ? 99.9 : 10 * Math.log10((255 * 255) / mse);
   const mae = maeSum / nPixels / 255;
 
-  // Block-averaged SSIM (8x8 patches) for realistic scientific SSIM value
-  const C1 = (0.01 * 255) ** 2;
-  const C2 = (0.03 * 255) ** 2;
-  const blockSize = 8;
-  let ssimSum = 0;
-  let blockCount = 0;
-
-  for (let by = 0; by + blockSize <= evalH; by += blockSize) {
-    for (let bx = 0; bx + blockSize <= evalW; bx += blockSize) {
-      let sumP = 0;
-      let sumG = 0;
-      const cnt = blockSize * blockSize;
-      for (let dy = 0; dy < blockSize; dy++) {
-        const rowOff = (by + dy) * evalW + bx;
-        for (let dx = 0; dx < blockSize; dx++) {
-          sumP += lumP[rowOff + dx];
-          sumG += lumG[rowOff + dx];
-        }
-      }
-      const meanP = sumP / cnt;
-      const meanG = sumG / cnt;
-      let varP = 0;
-      let varG = 0;
-      let covPG = 0;
-      for (let dy = 0; dy < blockSize; dy++) {
-        const rowOff = (by + dy) * evalW + bx;
-        for (let dx = 0; dx < blockSize; dx++) {
-          const dp = lumP[rowOff + dx] - meanP;
-          const dg = lumG[rowOff + dx] - meanG;
-          varP += dp * dp;
-          varG += dg * dg;
-          covPG += dp * dg;
-        }
-      }
-      varP /= cnt - 1;
-      varG /= cnt - 1;
-      covPG /= cnt - 1;
-      const num = (2 * meanP * meanG + C1) * (2 * covPG + C2);
-      const den = (meanP * meanP + meanG * meanG + C1) * (varP + varG + C2);
-      ssimSum += num / den;
-      blockCount++;
-    }
-  }
-
-  const ssim = blockCount > 0 ? Math.max(0, Math.min(1, ssimSum / blockCount)) : 1;
-
   return {
     metrics: { psnr, ssim, mae },
-    errorMapDataUrl: cErr.toDataURL('image/png'),
+    errorMapDataUrl,
+    errorMaxValue,
   };
 }
 
 /**
  * Extract an exact ROI crop from a source image and render it to a PNG dataUrl
- * at target pixel resolution, respecting crisp Nearest-Neighbor vs Smooth interpolation.
+ * at target pixel resolution, preserving crisp Nearest-Neighbor vs Smooth without border bleed.
  */
 export async function extractRoiPatchDataUrl(
   srcDataUrl: string,
@@ -217,16 +299,24 @@ export async function extractRoiPatchDataUrl(
   pixelated: boolean
 ): Promise<string> {
   const img = await loadImage(srcDataUrl);
-  const w = img.naturalWidth || img.width;
-  const h = img.naturalHeight || img.height;
+  const w = Math.max(1, img.naturalWidth || img.width);
+  const h = Math.max(1, img.naturalHeight || img.height);
 
-  const sx = Math.max(0, Math.min(w - 1, Math.round(roi.x * w)));
-  const sy = Math.max(0, Math.min(h - 1, Math.round(roi.y * h)));
-  const sw = Math.max(2, Math.min(w - sx, Math.round(roi.w * w)));
-  const sh = Math.max(2, Math.min(h - sy, Math.round(roi.h * h)));
+  const sw = Math.max(1, Math.min(w, Math.round(roi.w * w)));
+  const sh = Math.max(1, Math.min(h, Math.round(roi.h * h)));
+  const sx = Math.max(0, Math.min(w - sw, Math.round(roi.x * w)));
+  const sy = Math.max(0, Math.min(h - sh, Math.round(roi.y * h)));
 
   const outW = Math.max(16, Math.round(targetWidthPx));
   const outH = Math.max(16, Math.round(targetHeightPx));
+
+  // Isolate the exact 1:1 crop first so smooth resampling never bleeds outside ROI borders
+  const cropCanvas = document.createElement('canvas');
+  cropCanvas.width = sw;
+  cropCanvas.height = sh;
+  const cropCtx = cropCanvas.getContext('2d')!;
+  cropCtx.imageSmoothingEnabled = false;
+  cropCtx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
 
   const canvas = document.createElement('canvas');
   canvas.width = outW;
@@ -236,6 +326,12 @@ export async function extractRoiPatchDataUrl(
   if (!pixelated) {
     ctx.imageSmoothingQuality = 'high';
   }
-  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
-  return canvas.toDataURL('image/png');
+  ctx.drawImage(cropCanvas, 0, 0, sw, sh, 0, 0, outW, outH);
+  const result = canvas.toDataURL('image/png');
+
+  cropCanvas.width = 0;
+  cropCanvas.height = 0;
+  canvas.width = 0;
+  canvas.height = 0;
+  return result;
 }

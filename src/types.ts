@@ -115,6 +115,8 @@ export interface CellImage {
   fileName: string;
   metrics?: CellMetrics;
   errorMapDataUrl?: string;
+  customMetricsText?: string;
+  errorMaxValue?: number;
 }
 
 export interface MethodColumn {
@@ -136,6 +138,7 @@ export interface FigureSettings {
   insetLayout: InsetLayout;
   cornerPosition: CornerPosition;
   insetRatio: number; // 0.25 - 0.55
+  lockRoiAspect: boolean;
   pixelated: boolean; // Nearest-neighbor crisp pixels vs smooth
   boxLineWidthPt: number;
   showConnectors: boolean;
@@ -148,6 +151,8 @@ export interface FigureSettings {
   labelPrefixStyle: LabelPrefixStyle;
   showRowLabels: boolean;
   showMetricsBadge: boolean;
+  metricsPosition: CornerPosition;
+  psnrChannel: 'rgb' | 'y';
   showErrorHeatmap: boolean;
   colormap: ColormapName;
   errorGain: number;
@@ -178,6 +183,7 @@ export const DEFAULT_SETTINGS: FigureSettings = {
   insetLayout: 'bottom_split',
   cornerPosition: 'br',
   insetRatio: 0.42,
+  lockRoiAspect: true,
   pixelated: true,
   boxLineWidthPt: 1.5,
   showConnectors: true,
@@ -190,6 +196,8 @@ export const DEFAULT_SETTINGS: FigureSettings = {
   labelPrefixStyle: 'abc_paren',
   showRowLabels: false,
   showMetricsBadge: true,
+  metricsPosition: 'tl',
+  psnrChannel: 'rgb',
   showErrorHeatmap: false,
   colormap: 'turbo',
   errorGain: 4.0,
