@@ -4,6 +4,9 @@
 > 面向 CV / 医学影像 / 遥感 / 3D / 材料论文的纯本地实验对比图与同步局部放大工作台。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-indigo.svg)](LICENSE)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-yjh070311.github.io%2Fzoomgrid-18181b.svg)](https://yjh070311.github.io/zoomgrid/)
+
+**Online Studio (100% Browser-Local, Zero Upload):** 👉 **https://yjh070311.github.io/zoomgrid/**
 
 ![ZoomGrid Studio Preview](docs/preview.png)
 
