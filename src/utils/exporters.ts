@@ -1075,7 +1075,12 @@ export function exportProjectJson(
     rows,
     settings,
   };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const json = JSON.stringify(
+    payload,
+    (key, value) => (key === 'raw16' ? undefined : value),
+    2
+  );
+  const blob = new Blob([json], { type: 'application/json' });
   triggerDownload(blob, `zoomgrid-project-${new Date().toISOString().slice(0, 10)}.zoomgrid.json`);
 }
 

@@ -563,7 +563,7 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/*,.tif,.tiff"
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -576,7 +576,7 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
       <input
         ref={batchInputRef}
         type="file"
-        accept="image/*"
+        accept="image/*,.tif,.tiff"
         multiple
         className="hidden"
         onChange={(e) => {
@@ -944,9 +944,12 @@ export const FigureCanvas: React.FC<FigureCanvasProps> = ({
                       e.preventDefault();
                       setDragOverState(null);
 
-                      // 1. External image file drop
+                      // 1. External image file drop (including .tif/.tiff where browser MIME may be empty)
                       const file = e.dataTransfer.files?.[0];
-                      if (file && file.type.startsWith('image/')) {
+                      if (
+                        file &&
+                        (file.type.startsWith('image/') || /\.tiff?$/i.test(file.name))
+                      ) {
                         draggingCellRef.current = null;
                         onUploadCellImage(cell.rowId, cell.colId, file);
                         return;

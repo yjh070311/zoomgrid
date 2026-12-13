@@ -113,6 +113,12 @@ export interface CellImage {
   width: number;
   height: number;
   fileName: string;
+  /** Original decoded bit depth (16 for 16-bit TIFFs; default 8) */
+  bitDepth?: 8 | 16;
+  /** Samples per pixel in raw16 (1 = grayscale/depth, 3 = RGB, 4 = RGBA) */
+  rawChannels?: number;
+  /** Unquantized 16-bit pixel values preserved strictly for scientific metrics & residual maps */
+  raw16?: Uint16Array;
   metrics?: CellMetrics;
   errorMapDataUrl?: string;
   customMetricsText?: string;

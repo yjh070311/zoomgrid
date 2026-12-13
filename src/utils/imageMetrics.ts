@@ -1,4 +1,5 @@
 import type { CellImage, CellMetrics, ColormapName, RoiBox } from '../types';
+import { decodeTiffBuffer, isTiffFileName, isTiffMagic } from './tiffDecoder.ts';
 
 /** Load an HTMLImageElement from a data URL */
 export function loadImage(dataUrl: string): Promise<HTMLImageElement> {
@@ -10,8 +11,33 @@ export function loadImage(dataUrl: string): Promise<HTMLImageElement> {
   });
 }
 
-/** Read a File (PNG/JPG/WebP) into a CellImage with natural dimensions */
+/** Read a File (PNG/JPG/WebP or 8/16-bit TIFF) into a CellImage, preserving raw16 for metrics */
 export async function readImageFile(file: File): Promise<CellImage> {
+  const headBuf = await file.slice(0, 8).arrayBuffer();
+  if (isTiffFileName(file.name) || isTiffMagic(headBuf)) {
+    const fullBuf = await file.arrayBuffer();
+    const decoded = await decodeTiffBuffer(fullBuf);
+    const c = document.createElement('canvas');
+    c.width = decoded.width;
+    c.height = decoded.height;
+    const ctx = c.getContext('2d')!;
+    const imgData = ctx.createImageData(decoded.width, decoded.height);
+    imgData.data.set(decoded.displayRgba);
+    ctx.putImageData(imgData, 0, 0);
+    const dataUrl = c.toDataURL('image/png');
+    c.width = 0;
+    c.height = 0;
+    return {
+      dataUrl,
+      width: decoded.width,
+      height: decoded.height,
+      fileName: file.name,
+      bitDepth: decoded.bitDepth,
+      rawChannels: decoded.samplesPerPixel,
+      raw16: decoded.raw16,
+    };
+  }
+
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -24,6 +50,7 @@ export async function readImageFile(file: File): Promise<CellImage> {
     width: img.naturalWidth || img.width,
     height: img.naturalHeight || img.height,
     fileName: file.name,
+    bitDepth: 8,
   };
 }
 
@@ -85,15 +112,16 @@ export function getErrorMaxValue(errorGain: number): number {
 }
 
 function computeSsimPlane(
-  pred: Uint8ClampedArray | Float32Array,
-  gt: Uint8ClampedArray | Float32Array,
+  pred: Uint8ClampedArray | Uint16Array | Float32Array,
+  gt: Uint8ClampedArray | Uint16Array | Float32Array,
   width: number,
   height: number,
   stride: number,
-  offset: number
+  offset: number,
+  maxVal = 255
 ): number {
-  const C1 = (0.01 * 255) ** 2;
-  const C2 = (0.03 * 255) ** 2;
+  const C1 = (0.01 * maxVal) ** 2;
+  const C2 = (0.03 * maxVal) ** 2;
   const blockSize = 8;
   let ssimSum = 0;
   let blockCount = 0;
@@ -165,8 +193,75 @@ function computeSsimPlane(
 }
 
 /**
- * Compute PSNR, SSIM, MAE and a |Pred - GT| error residual heatmap locally in browser
- * at full native resolution (up to 2048px longest edge), supporting RGB and ITU-R BT.601 Y-channel.
+ * Compute exact unquantized 16-bit PSNR, SSIM, and normalized MAE directly from raw Uint16Array buffers
+ * (MAX_I = 65535), preserving 1-LSB distinctions such as 256 vs 257 that collapse in 8-bit buffers.
+ */
+export function computeRaw16Metrics(
+  predRaw: Uint16Array,
+  gtRaw: Uint16Array,
+  width: number,
+  height: number,
+  channels: number,
+  psnrChannel: 'rgb' | 'y' = 'rgb'
+): CellMetrics {
+  const nPixels = width * height;
+  const maxVal = 65535;
+  let mseSum = 0;
+  let maeSum = 0;
+  let ssim: number;
+
+  if (channels === 1) {
+    for (let i = 0; i < nPixels; i++) {
+      const d = predRaw[i] - gtRaw[i];
+      mseSum += d * d;
+      maeSum += Math.abs(d);
+    }
+    ssim = computeSsimPlane(predRaw, gtRaw, width, height, 1, 0, maxVal);
+  } else if (psnrChannel === 'y') {
+    const lumP = new Float32Array(nPixels);
+    const lumG = new Float32Array(nPixels);
+    for (let i = 0; i < nPixels; i++) {
+      const o = i * channels;
+      const yp = 0.299 * predRaw[o] + 0.587 * predRaw[o + 1] + 0.114 * predRaw[o + 2];
+      const yg = 0.299 * gtRaw[o] + 0.587 * gtRaw[o + 1] + 0.114 * gtRaw[o + 2];
+      lumP[i] = yp;
+      lumG[i] = yg;
+      const dy = yp - yg;
+      mseSum += dy * dy;
+      maeSum += Math.abs(dy);
+    }
+    ssim = computeSsimPlane(lumP, lumG, width, height, 1, 0, maxVal);
+  } else {
+    const colorCh = Math.min(3, channels);
+    for (let i = 0; i < nPixels; i++) {
+      const o = i * channels;
+      let sq = 0;
+      let ab = 0;
+      for (let c = 0; c < colorCh; c++) {
+        const d = predRaw[o + c] - gtRaw[o + c];
+        sq += d * d;
+        ab += Math.abs(d);
+      }
+      mseSum += sq / colorCh;
+      maeSum += ab / colorCh;
+    }
+    let ssimAcc = 0;
+    for (let c = 0; c < colorCh; c++) {
+      ssimAcc += computeSsimPlane(predRaw, gtRaw, width, height, channels, c, maxVal);
+    }
+    ssim = ssimAcc / colorCh;
+  }
+
+  const mse = mseSum / Math.max(1, nPixels);
+  const psnr = mse < 1e-9 ? 99.9 : 10 * Math.log10((maxVal * maxVal) / mse);
+  const mae = maeSum / Math.max(1, nPixels) / maxVal;
+  return { psnr, ssim, mae };
+}
+
+/**
+ * Compute PSNR, SSIM, MAE and a |Pred - GT| error residual heatmap locally in browser.
+ * When both pred and gt carry raw 16-bit buffers (raw16), metrics and error maps are computed
+ * directly from the unquantized 16-bit values (0..65535) with zero 8-bit loss.
  */
 export async function computeMetricsAndErrorMap(
   pred: CellImage,
@@ -175,6 +270,62 @@ export async function computeMetricsAndErrorMap(
   errorGain: number,
   psnrChannel: 'rgb' | 'y' = 'rgb'
 ): Promise<{ metrics: CellMetrics; errorMapDataUrl: string; errorMaxValue: number }> {
+  const safeGain = Math.max(0.5, errorGain);
+  const errorMaxValue = getErrorMaxValue(safeGain);
+
+  // Raw 16-bit scientific comparison path (preserves full 16-bit precision, e.g. 256 vs 257)
+  if (
+    pred.raw16 &&
+    gt.raw16 &&
+    pred.width === gt.width &&
+    pred.height === gt.height &&
+    (pred.rawChannels ?? 1) === (gt.rawChannels ?? 1)
+  ) {
+    const w = gt.width;
+    const h = gt.height;
+    const ch = gt.rawChannels ?? 1;
+    const metrics = computeRaw16Metrics(pred.raw16, gt.raw16, w, h, ch, psnrChannel);
+
+    const cErr = document.createElement('canvas');
+    cErr.width = w;
+    cErr.height = h;
+    const ctxErr = cErr.getContext('2d')!;
+    const errImgData = ctxErr.createImageData(w, h);
+    const dErr = errImgData.data;
+    const nPixels = w * h;
+    const colorCh = Math.min(3, ch);
+
+    for (let i = 0; i < nPixels; i++) {
+      const o = i * 4;
+      let absErr: number;
+      if (ch === 1) {
+        absErr = Math.abs(pred.raw16[i] - gt.raw16[i]);
+      } else if (psnrChannel === 'y') {
+        const s = i * ch;
+        const yp = 0.299 * pred.raw16[s] + 0.587 * pred.raw16[s + 1] + 0.114 * pred.raw16[s + 2];
+        const yg = 0.299 * gt.raw16[s] + 0.587 * gt.raw16[s + 1] + 0.114 * gt.raw16[s + 2];
+        absErr = Math.abs(yp - yg);
+      } else {
+        const s = i * ch;
+        let sum = 0;
+        for (let c = 0; c < colorCh; c++) sum += Math.abs(pred.raw16[s + c] - gt.raw16[s + c]);
+        absErr = sum / colorCh;
+      }
+      const normErr = Math.min(1, (absErr / 65535) * safeGain);
+      const [cr, cg, cb] = sampleColormap(colormap, normErr);
+      dErr[o] = cr;
+      dErr[o + 1] = cg;
+      dErr[o + 2] = cb;
+      dErr[o + 3] = 255;
+    }
+
+    ctxErr.putImageData(errImgData, 0, 0);
+    const errorMapDataUrl = cErr.toDataURL('image/png');
+    cErr.width = 0;
+    cErr.height = 0;
+    return { metrics, errorMapDataUrl, errorMaxValue };
+  }
+
   const [predImg, gtImg] = await Promise.all([loadImage(pred.dataUrl), loadImage(gt.dataUrl)]);
 
   const natW = gtImg.naturalWidth || gt.width || 1;
@@ -212,8 +363,6 @@ export async function computeMetricsAndErrorMap(
   const dErr = errImgData.data;
 
   const nPixels = evalW * evalH;
-  const safeGain = Math.max(0.5, errorGain);
-  const errorMaxValue = getErrorMaxValue(safeGain);
   let mseSum = 0;
   let maeSum = 0;
   let ssim: number;
